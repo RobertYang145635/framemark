@@ -86,19 +86,24 @@ object ExportSizeProbe {
         val target = "$dir/size-probe-$stamp.${format.extension}"
         val image = withContext(Dispatchers.Default) {
             runCatching {
+                // 用 **export** 模式：只有那条路径会按 `format`/`quality` 真的写出 JPEG，
+                // 并且认调用方给的 `outputPath`（preview 模式自己生成 PNG 文件名，
+                // 读到的永远是 PNG）。长边必须用 `longEdge` 传：export 模式下
+                // `longEdge == null` 意味着「原尺寸」，235 MP 的照片会把内存撑爆。
                 api.render(
                     cardId = cardId,
                     design = design,
-                    mode = "preview",
-                    maxEdge = SAMPLE_LONG_EDGE,
-                    format = if (format == ExportFormat.Jpeg) SampleFormat.Jpeg else null,
+                    mode = "export",
+                    maxEdge = null,
+                    format = SampleFormat.Jpeg,
                     quality = quality,
-                    longEdge = null,
+                    longEdge = SAMPLE_LONG_EDGE,
                     outputPath = target,
                     photoPath = photoPath,
                 )
             }.getOrNull()
         } ?: return null
+        // 只有 JPEG 的质量档有意义（Parsed 时 PNG/WebP 走系数，调用方不调这里）。
         if (format != ExportFormat.Jpeg) return null
         // 小样只是量体积用的：读完就删，别把临时文件留在导出目录里。
         val sampleBytes = withContext(Dispatchers.IO) {
