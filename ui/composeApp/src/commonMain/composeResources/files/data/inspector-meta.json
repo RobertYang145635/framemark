@@ -1,7 +1,7 @@
 {
   "schemaVersion": "framemark-inspector-meta/v1",
   "generatedAt": "2026-10-29T02:39:42.458Z",
-  "source": "D:/border&watermark/_research/hand-controls/controls.hand.json",
+  "source": "_research/hand-controls/controls.hand.json",
   "sourceSha256": "49bf2666aadde7c03737fb69ed39d5070676fbfa2c99716de9bfc96857245e46",
   "counts": {
     "records": 69,

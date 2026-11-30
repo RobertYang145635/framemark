@@ -5,7 +5,7 @@
   "sourceSha256": "bdeaa2902e1138c51985c797e9f4d03b73dabcacc9734352f3714a323d1a156f",
   "source": {
     "role": "control-audit",
-    "path": "D:/border&watermark/_research/s7/control-audit.json",
+    "path": "_research/s7/control-audit.json",
     "bytes": 989361,
     "sha256": "bdeaa2902e1138c51985c797e9f4d03b73dabcacc9734352f3714a323d1a156f",
     "schemaVersion": "framemark-control-differential/v1",

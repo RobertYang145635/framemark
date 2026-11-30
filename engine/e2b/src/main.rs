@@ -886,11 +886,11 @@ fn render_once(args: Vec<String>) {
     };
     let style_path = PathBuf::from(get(
         "style",
-        "D:/border&watermark/framemark/engine/data/ir/styles/oppo-gallery/hassel_text_style_2.json",
+        "engine/data/ir/styles/oppo-gallery/hassel_text_style_2.json",
     ));
     let photo_path = PathBuf::from(get(
         "photo",
-        "D:/border&watermark/_research/native/t1b/assets/img/photo-pil.png",
+        "build/tmp/t1b/assets/img/photo-pil.png",
     ));
     // P3e: there is no implicit sample EXIF. An omitted --exif-source means
     // "no EXIF" (tokens empty), and pointing it at a file without a readable
@@ -898,30 +898,30 @@ fn render_once(args: Vec<String>) {
     let exif_source = PathBuf::from(get("exif-source", ""));
     let fonts_root = PathBuf::from(get(
         "fonts",
-        "D:/border&watermark/framemark/engine/assets/fonts",
+        "engine/assets/fonts",
     ));
     // Merged E3 cache: the union of the three family caches (e2b probe
     // bitmaps + `logos/` brand registry + the OPPO vendored PNGs), built once
     // so a single `--decoded` root serves every style family.
     let decoded_root = PathBuf::from(get(
         "decoded",
-        "D:/border&watermark/_research/native/e3/decoded",
+        "build/tmp/e3/decoded",
     ));
     let assets_root = PathBuf::from(get(
         "assets",
-        "D:/border&watermark/framemark/src/renderer/src/assets",
+        "src/renderer/src/assets",
     ));
     let t1b_root = PathBuf::from(get(
         "t1b",
-        "D:/border&watermark/_research/native/t1b/assets",
+        "build/tmp/t1b/assets",
     ));
     let out = PathBuf::from(get(
         "out",
-        "D:/border&watermark/_research/native/e2b/out/raw.png",
+        "build/tmp/e2b/out/raw.png",
     ));
     let report_path = PathBuf::from(get(
         "report",
-        "D:/border&watermark/_research/native/e2b/reports/raw.json",
+        "build/tmp/e2b/reports/raw.json",
     ));
     // render-v1 design document: `design.text.fontScale` (D-023) and the P3c
     // control params (`design.params`). Absent/empty keys are a strict no-op.

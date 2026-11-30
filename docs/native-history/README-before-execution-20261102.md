@@ -4,7 +4,7 @@
 
 > **状态：迁移进行中，尚未达到交付 DoD。** 本仓库当前是原生重写工程：桌面/Android 界面用 Compose Multiplatform，渲染引擎用 Rust + Skia/HarfBuzz（自带字体，不依赖系统文字栈）。旧的 Electron + Capacitor/WebView 版本已冻结归档，只作为像素 oracle 和旧版安装包保留，不再是本仓库的构建目标。
 
-- 迁移任务书：`C:\Users\YHYTRUMP\.qoder-cn\plans\hushed-cloud-moose.md`
+- 迁移任务书：`%USERPROFILE%\.qoder-cn\plans\hushed-cloud-moose.md`
 - 执行台账：`../_research/native/TRACEABILITY.md`、`../_research/native/SUPERVISOR.md`
 - 回归台架与门状态：`../_research/native/X4.md`
 - 决策记录：`../_research/native/DECISIONS.md`
@@ -113,7 +113,7 @@ D:\dev\gradle-8.14.3\bin\gradle.bat :composeApp:assembleDebug
 
 ## 签名（H1：不落明文）
 
-明文 `android/keystore.properties` 已退役；现有签名值在仓库外 `D:/border&watermark/.secrets/framemark-signing.env`（自忽略，未提交）。旧 `android/app/build.gradle` 已改为读环境变量/凭据文件，不再读明文 properties。新签名流程只从环境变量或仓库外的凭据文件读取：
+明文 `android/keystore.properties` 已退役；现有签名值在仓库外 `.secrets/framemark-signing.env`（自忽略，未提交）。旧 `android/app/build.gradle` 已改为读环境变量/凭据文件，不再读明文 properties。新签名流程只从环境变量或仓库外的凭据文件读取：
 
 | 变量 | 含义 | 当前状态 |
 |---|---|---|
@@ -121,7 +121,7 @@ D:\dev\gradle-8.14.3\bin\gradle.bat :composeApp:assembleDebug
 | `FM_KEY_ALIAS` | key alias | 已迁移 |
 | `FM_KEYSTORE_PASSWORD` | keystore 口令 | 已迁移 |
 | `FM_KEY_PASSWORD` | key 口令 | 已迁移 |
-| `FM_SIGNING_ENV_FILE` | 可选：凭据文件绝对路径，默认 `D:/border&watermark/.secrets/framemark-signing.env` | 已存在 |
+| `FM_SIGNING_ENV_FILE` | 可选：凭据文件绝对路径，默认 `.secrets/framemark-signing.env` | 已存在 |
 
 凭据文件格式（只写变量名，值由你填；不要提交到 git）：
 

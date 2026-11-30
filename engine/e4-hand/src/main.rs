@@ -266,27 +266,27 @@ fn probe(args: &[String]) -> Result<(), String> {
     let cards_path = PathBuf::from(arg(
         args,
         "cards",
-        "D:/border&watermark/_research/native/e4-hand/cards.json",
+        "build/tmp/e4-hand/cards.json",
     ));
     let hand_dir = PathBuf::from(arg(
         args,
         "hand",
-        "D:/border&watermark/framemark/engine/data/hand",
+        "engine/data/hand",
     ));
     let fonts_dir = PathBuf::from(arg(
         args,
         "fonts",
-        "D:/border&watermark/framemark/engine/assets/fonts",
+        "engine/assets/fonts",
     ));
     let extra_fonts = PathBuf::from(arg(
         args,
         "extra-fonts",
-        "D:/border&watermark/_research/native/e4-hand/fonts",
+        "build/tmp/e4-hand/fonts",
     ));
     let out = PathBuf::from(arg(
         args,
         "out",
-        "D:/border&watermark/_research/native/e4-hand/probe.json",
+        "build/tmp/e4-hand/probe.json",
     ));
 
     let cards = hand::load_cards(&cards_path)?;
@@ -598,11 +598,11 @@ fn fonttest(args: &[String]) -> Result<(), String> {
     } else {
         let family = arg(args, "family", "Inter");
         let weight: u16 = arg(args, "weight", "400").parse().map_err(|_| "bad --weight")?;
-        let fonts_dir = PathBuf::from(arg(args, "fonts", "D:/border&watermark/framemark/engine/assets/fonts"));
+        let fonts_dir = PathBuf::from(arg(args, "fonts", "engine/assets/fonts"));
         let extra = PathBuf::from(arg(
             args,
             "extra-fonts",
-            "D:/border&watermark/_research/native/e4-hand/fonts",
+            "build/tmp/e4-hand/fonts",
         ));
         let fonts = HandFonts::load(&fonts_dir, &extra)?;
         let tf = fonts
@@ -762,28 +762,28 @@ fn render(args: &[String]) -> Result<(), String> {
     let cards_path = PathBuf::from(arg(
         args,
         "cards",
-        "D:/border&watermark/_research/native/e4-hand/cards.json",
+        "build/tmp/e4-hand/cards.json",
     ));
-    let hand_dir = PathBuf::from(arg(args, "hand", "D:/border&watermark/framemark/engine/data/hand"));
+    let hand_dir = PathBuf::from(arg(args, "hand", "engine/data/hand"));
     let fonts_dir = PathBuf::from(arg(
         args,
         "fonts",
-        "D:/border&watermark/framemark/engine/assets/fonts",
+        "engine/assets/fonts",
     ));
     let extra_fonts = PathBuf::from(arg(
         args,
         "extra-fonts",
-        "D:/border&watermark/_research/native/e4-hand/fonts",
+        "build/tmp/e4-hand/fonts",
     ));
     let out = PathBuf::from(arg(
         args,
         "out",
-        "D:/border&watermark/_research/native/e4-hand/out/raw.png",
+        "build/tmp/e4-hand/out/raw.png",
     ));
     let report_path = PathBuf::from(arg(
         args,
         "report",
-        "D:/border&watermark/_research/native/e4-hand/out/report.json",
+        "build/tmp/e4-hand/out/report.json",
     ));
     let backend = arg(args, "backend", "d3d12");
     let adapter = arg(args, "adapter", "nvidia");

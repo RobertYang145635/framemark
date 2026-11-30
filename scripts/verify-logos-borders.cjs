@@ -4,7 +4,7 @@ const { _electron: electron } = require('playwright-core')
 const sharp = require('sharp')
 
 const shots = 'D:/border&watermark/_research/shots/verify2'
-const outDir = 'C:/Users/YHYTRUMP/Pictures/FrameMark'
+const outDir = process.env.FRAMEMARK_OUT_DIR || require('path').join(require('os').homedir(), 'Pictures/FrameMark')
 fs.mkdirSync(shots, { recursive: true })
 const list = () => (fs.existsSync(outDir) ? fs.readdirSync(outDir) : [])
 

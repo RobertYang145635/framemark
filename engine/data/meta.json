@@ -5,7 +5,7 @@
     "head": "8323aac806ef82f7a80b1b13d8d9b2a88f3dfd31",
     "headShort": "8323aac",
     "branch": "master",
-    "root": "D:/border&watermark/framemark"
+    "root": "."
   },
   "artifacts": {
     "taxonomy.json": {
@@ -78,7 +78,7 @@
     },
     {
       "role": "control-audit",
-      "path": "D:/border&watermark/_research/s7/control-audit.json",
+      "path": "_research/s7/control-audit.json",
       "bytes": 989361,
       "sha256": "bdeaa2902e1138c51985c797e9f4d03b73dabcacc9734352f3714a323d1a156f"
     },

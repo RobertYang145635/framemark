@@ -124,7 +124,7 @@ logos 356 KB, fonts 25 KB) and immutable.
   (`_research/hand-controls/controls.hand.json`), not the 439+45 UI inventory.
 - **audit path** — the task book says `framemark/_research/s7/control-audit.json`.
   `framemark/_research` is local/gitignored and absent; the hashed file lives at
-  `D:/border&watermark/_research/s7/control-audit.json` (generated
+  `_research/s7/control-audit.json` (generated
   2026-10-28T10:51:29Z, sha256 in `capabilities.json` / `meta.json`).
 - **fonts** — `AvenirNext.ttc` has 12 faces; face #0 is **Bold** (700). Chromium
   CSS `src()` only takes face #0, so the `.ttc` is not referenced by any

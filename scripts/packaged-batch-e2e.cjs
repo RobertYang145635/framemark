@@ -1,5 +1,5 @@
 const path=require('node:path'); const fs=require('node:fs'); const { _electron: electron }=require('playwright-core')
-const outDir='C:/Users/YHYTRUMP/Pictures/FrameMark'
+const outDir=process.env.FRAMEMARK_OUT_DIR || require('path').join(require('os').homedir(), 'Pictures/FrameMark')
 function list(){return fs.existsSync(outDir)?fs.readdirSync(outDir):[]}
 async function waitDone(p){await p.waitForSelector('.export-card',{timeout:30000});const t0=Date.now();for(let i=0;i<300;i++){await p.waitForTimeout(700);const t=await p.locator('.export-card').innerText().catch(()=> '');if(t.includes('导出完成')||t.includes('失败'))return {t,sec:(Date.now()-t0)/1000}}throw new Error('timeout')}
 ;(async()=>{
