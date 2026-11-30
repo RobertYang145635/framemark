@@ -100,8 +100,13 @@ object ExportSizeProbe {
             }.getOrNull()
         } ?: return null
         if (format != ExportFormat.Jpeg) return null
+        // 小样只是量体积用的：读完就删，别把临时文件留在导出目录里。
         val sampleBytes = withContext(Dispatchers.IO) {
-            runCatching { WorkflowEnv.platform?.readBytes(target)?.size?.toLong() }.getOrNull()
+            try {
+                runCatching { WorkflowEnv.platform?.readBytes(target)?.size?.toLong() }.getOrNull()
+            } finally {
+                runCatching { WorkflowEnv.platform?.deleteExportTemporary(target) }
+            }
         } ?: return null
         val samplePixels = image.width.toLong() * image.height.toLong()
         val scaled = scaleSample(sampleBytes, samplePixels, pixels)
