@@ -73,7 +73,7 @@ class PhoneExportOptionsTest {
         assertEquals(ExportQuality.Compact, PhoneExportOptions.qualityOf(compact))
         assertEquals("质量 90（省空间）", PhoneExportOptions.qualityLabel(compact))
         // 三个档位各自有一句说明，界面直接印这一句。
-        assertEquals("肉眼几乎无差 · 体积约为 1/3", ExportQuality.Standard.note)
+        assertEquals("肉眼几乎无差 · 体积明显更小", ExportQuality.Standard.note)
     }
 
     @Test
