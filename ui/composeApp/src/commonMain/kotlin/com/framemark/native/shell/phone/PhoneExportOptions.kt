@@ -4,6 +4,7 @@ import com.framemark.native.inspector.InspectorControl
 import com.framemark.native.inspector.OutputPixels
 import com.framemark.native.inspector.OutputSize
 import com.framemark.native.product.ExportFormat
+import com.framemark.native.product.ExportQuality
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.ExportSizeMode
 import kotlin.math.abs
@@ -11,9 +12,9 @@ import kotlin.math.abs
 /**
  * The phone export options of report §7.6: 格式, 尺寸 with the three fixed steps
  * (原尺寸 / 长边 2048 / 长边 4096) plus — when a project carries a long edge the
- * three steps cannot express — one dynamic "自定义 N px" chip, and a quality that
- * is **fixed at 100**: the phone sheet has no quality control at all, unlike the
- * desktop dialog.
+ * three steps cannot express — one dynamic "自定义 N px" chip, and 画质 with the
+ * three tiers of 2026-11-24 (100 / 95 / 90). 换尺寸或换格式**保留**用户选的档，
+ * 不再像以前那样把质量强行钉回 100。
  *
  * Everything here is pure, so the size mapping, the fixed quality, the Ultra HDR
  * gate and the format mapping are unit-testable without a composition (WP-P2 §4.2).
@@ -34,7 +35,10 @@ data class PhoneExportSizeChoice(val id: String, val label: String, val longEdge
 }
 
 object PhoneExportOptions {
-    /** Hand-off WP-P2: 质量固定 100. The submit path forces this, not just the copy. */
+    /** 三档画质（100 / 95 / 90）。手机端以前固定 100，体积是原图的两倍，用户要求可调。 */
+    val QUALITIES: List<ExportQuality> = ExportQuality.entries
+
+    /** 旧常量：仍是「不动设置时的默认质量」，但提交路径不再强行钉回它。 */
     const val QUALITY: Int = 100
 
     /** 尺寸三档, in the demo's order. */
@@ -85,7 +89,7 @@ object PhoneExportOptions {
      * keeps the engine's real long edge instead of silently changing it.
      */
     fun applySizeChoice(settings: ExportSettings, id: String): ExportSettings {
-        if (id == CUSTOM_SIZE_ID) return settings.copy(quality = QUALITY)
+        if (id == CUSTOM_SIZE_ID) return normalized(settings)
         val step = SIZES.firstOrNull { it.name == id } ?: return settings
         return applySize(settings, step)
     }
@@ -93,23 +97,39 @@ object PhoneExportOptions {
     fun formatOf(settings: ExportSettings): ExportFormat =
         if (settings.format in FORMATS) settings.format else ExportFormat.Jpeg
 
-    /** Applies one size step and pins the quality to [QUALITY]. */
+    /** Applies one size step; the chosen 画质档 stays untouched (2026-11-24). */
     fun applySize(settings: ExportSettings, size: PhoneExportSize): ExportSettings =
         settings.copy(
             sizeMode = if (size.longEdge == null) ExportSizeMode.Original else ExportSizeMode.LongEdge,
             longEdge = size.longEdge ?: settings.longEdge,
-            quality = QUALITY,
+            quality = qualityOf(settings).jpeg,
         )
 
-    /** Applies one format and pins the quality to [QUALITY]. */
+    /** The highlighted 画质 chip. */
+    fun qualityOf(settings: ExportSettings): ExportQuality = settings.tier
+
+    /** Applies one 画质档; 格式 / 尺寸 keep their values. */
+    fun applyQuality(settings: ExportSettings, tier: ExportQuality): ExportSettings =
+        settings.withTier(tier)
+
+    /** 画质档下面那行说明（这一档是干什么的）。 */
+    fun qualityNote(settings: ExportSettings): String = qualityOf(settings).note
+
+    /** 画质档的短标签，用在预览行 / 结果行：「质量 95（标准）」。 */
+    fun qualityLabel(settings: ExportSettings): String {
+        val tier = qualityOf(settings)
+        return "质量 ${tier.jpeg}（${tier.label}）"
+    }
+
+    /** Applies one format; the chosen 画质档 stays untouched. */
     fun applyFormat(settings: ExportSettings, format: ExportFormat): ExportSettings {
-        val normalized = formatOf(settings)
+        val previous = formatOf(settings)
         return settings.copy(
             format = format,
-            quality = QUALITY,
+            quality = qualityOf(settings).jpeg,
             // WebP on the phone is lossless by default; keep the flag coherent.
             webpLossless = if (format == ExportFormat.WebP) {
-                if (normalized == ExportFormat.WebP) settings.webpLossless else true
+                if (previous == ExportFormat.WebP) settings.webpLossless else true
             } else {
                 settings.webpLossless
             },
@@ -142,11 +162,11 @@ object PhoneExportOptions {
 
     /** Writes the HDR switch through the same copy path as 格式 / 尺寸 (no new JSON key). */
     fun applyPreserveHdr(settings: ExportSettings, enabled: Boolean): ExportSettings =
-        settings.copy(preserveHdr = enabled, quality = QUALITY)
+        settings.copy(preserveHdr = enabled, quality = qualityOf(settings).jpeg)
 
-    /** The settings actually handed to the engine: quality always 100, format always valid. */
+    /** The settings actually handed to the engine: quality snapped to a tier, format valid. */
     fun normalized(settings: ExportSettings): ExportSettings =
-        settings.copy(quality = QUALITY, format = formatOf(settings))
+        settings.copy(quality = qualityOf(settings).jpeg, format = formatOf(settings))
 
     /**
      * A-01 (UX-RESEARCH N-02) / 返修 P2-2: what the chosen size really does.
@@ -175,23 +195,23 @@ object PhoneExportOptions {
         webpLossless: Boolean,
     ): String = when {
         longEdge != null -> "长边缩到 $longEdge px 后再编码。"
-        format == ExportFormat.Jpeg -> "原分辨率，不缩放；JPEG 质量 100、4:4:4（会重新编码一次）"
+        format == ExportFormat.Jpeg -> "原分辨率，不缩放；JPEG 会重新编码一次（质量见画质档）"
         format == ExportFormat.Png -> "原分辨率，不缩放；无损编码"
         webpLossless -> "原分辨率，不缩放；无损编码"
-        else -> "原分辨率，不缩放；WebP 质量 100（有损，会重新编码一次）"
+        else -> "原分辨率，不缩放；WebP 有损，会重新编码一次"
     }
 
     /** The short form of the same promise, only shown on the 原尺寸 step. */
-    const val ORIGINAL_RESOLUTION_BADGE: String = "原分辨率 · 质量 100"
+    const val ORIGINAL_RESOLUTION_BADGE: String = "原分辨率"
 
     /** The encoder note under 格式: what the file really is. */
     fun formatNote(format: ExportFormat, webpLossless: Boolean = true): String = when (format) {
-        ExportFormat.Jpeg -> "JPEG 质量固定 100、4:4:4"
+        ExportFormat.Jpeg -> "JPEG（有损重编码）"
         ExportFormat.Png -> "PNG 无损，质量选项不起作用。"
         ExportFormat.WebP -> if (webpLossless) {
-            "WebP 无损（VP8L），质量固定 100。"
+            "WebP 无损（VP8L），质量档不起作用。"
         } else {
-            "WebP 质量 100（有损），会重新编码一次。"
+            "WebP 有损，会重新编码一次。"
         }
     }
 

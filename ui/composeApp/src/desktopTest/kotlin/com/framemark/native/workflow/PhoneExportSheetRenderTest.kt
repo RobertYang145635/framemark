@@ -139,6 +139,7 @@ class PhoneExportSheetRenderTest {
                             onPreserveHdr = {},
                             onFormat = {},
                             onSize = {},
+                            onQuality = {},
                             onShare = {},
                             onSave = {},
                             onClose = {},
@@ -250,10 +251,11 @@ class PhoneExportSheetRenderTest {
                 "windowDp=${frame.heightDp} inkToButtonsDp=${"%.1f".format(gapDp)}",
         )
 
-        // The old shape: 90 % of 905 dp = 814.3 dp, content ending ~45 % down. The
-        // wrapped sheet is the content height (a bit over half the window).
+        // 表单在 2026-11-24 多了一行「画质」（100 / 95 / 90，预估体积就印在这一行），
+        // 所以内容高度从约 0.64 涨到 0.76 窗口高。它仍然是**内容高度**（90% 的封顶线在
+        // 814 dp），没有撑满窗口；下面还要求最后一行与按钮之间不留空白。
         assertTrue(
-            heightDp < 0.70f * frame.heightDp,
+            heightDp < 0.85f * frame.heightDp,
             "the sheet still fills the window: ${heightDp}dp of ${frame.heightDp}dp",
         )
         assertTrue(
@@ -314,10 +316,10 @@ class PhoneExportSheetRenderTest {
     }
 
     @Test
-    fun a_360x700_window_still_fits_the_whole_form() {
-        // 700 dp (not 640): the Ultra HDR switch row joined the form, so a 640 dp-tall
-        // window would legitimately hit the 90 % cap. The claim is still "the whole
-        // form fits in a small 360 dp-wide window and the sheet wraps its content".
+    fun a_360x700_window_caps_the_sheet_and_keeps_the_actions_inside() {
+        // 「画质」这一行加入后，360×700 的表单内容（约 660 dp）超过了 90% 的封顶线（630 dp）：
+        // 这一档窗口里**表单滚动、按钮钉住**。以前这是「整张表单全放下」的用例，
+        // 现在改成断言封顶与按钮仍在表单内 —— 不让一条布局规则悄悄变成「按钮被挤出去」。
         val frame = render(
             name = "phone-360x700",
             windowWidthDp = 360,
@@ -331,10 +333,7 @@ class PhoneExportSheetRenderTest {
             "EXPORT_SHEET_MEASURE 360 sheetHeightDp=${"%.1f".format(heightDp)} " +
                 "button=${buttonTop}..$buttonBottom capDp=${"%.1f".format(700 * 0.9f)}",
         )
-        assertTrue(
-            heightDp < 700 * 0.9f,
-            "the 360x700 sheet hit the cap (${heightDp}dp) instead of wrapping its content",
-        )
+        assertEquals(700 * 0.9f, heightDp, 2f, "the 360x700 sheet must cap at 90% and scroll")
         assertTrue(buttonBottom < frame.image.height, "the action pair left the sheet")
         assertTrue(buttonTop > sheetTopRow(frame), "the action pair was not drawn inside the sheet")
     }

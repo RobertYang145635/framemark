@@ -198,11 +198,31 @@ object ExportCopy {
  * 成片画布像素。模板按版式比例裁切时这里会有 1 % 量级误差，所以一律加“约”。
  */
 object ExportEstimate {
-    /** 体积口径沿用 V2 演示稿 `desktop.js` 的经验系数，只用于“约 X MB”。 */
-    private const val JPEG_BASE = 0.18
-    private const val JPEG_SLOPE = 0.9
-    private const val WEBP_LOSSY_BASE = 0.12
-    private const val WEBP_LOSSY_SLOPE = 0.5
+    /**
+     * JPEG 的「每像素字节」按档位取值（2026-11-24 实测重标定）。
+     *
+     * 旧系数 `0.18 + 0.9·q³` 是照着 q100 定的：q100 时 1.08 B/px，比实测（0.43）高 2.5 倍；
+     * q95 时 0.95 B/px，比实测（0.16）高约 6 倍 —— 因为 q100 关掉了量化，是断崖，三次方
+     * 拟合在 95 附近完全不成立。下表来自 6 张真实成片（1.9–12.6 MP，含扫描件、白边相框、
+     * 满幅照片）在 q100/95/90 下的实测中位数，只用于「约 X MB」的估算。
+     */
+    private val JPEG_BYTES_PER_PIXEL = mapOf(100 to 0.45, 95 to 0.16, 90 to 0.095)
+
+    /** 档位之间线性插值；60 以下按 90 档的三分之一收底。 */
+    private fun jpegBytesPerPixel(quality: Int): Double = when {
+        quality >= 100 -> JPEG_BYTES_PER_PIXEL.getValue(100)
+        quality >= 95 ->
+            JPEG_BYTES_PER_PIXEL.getValue(95) +
+                (JPEG_BYTES_PER_PIXEL.getValue(100) - JPEG_BYTES_PER_PIXEL.getValue(95)) * (quality - 95) / 5.0
+        quality >= 90 ->
+            JPEG_BYTES_PER_PIXEL.getValue(90) +
+                (JPEG_BYTES_PER_PIXEL.getValue(95) - JPEG_BYTES_PER_PIXEL.getValue(90)) * (quality - 90) / 5.0
+        else -> JPEG_BYTES_PER_PIXEL.getValue(90) * (quality / 90.0).coerceAtLeast(0.3)
+    }
+    // WebP 有损没有和 JPEG 同规模的实测表，保守取 q100 ≈ 0.35 B/px（比 q100 JPEG 小、
+    // 比 q95 JPEG 大），只用于「约 X MB」。
+    private const val WEBP_LOSSY_BASE = 0.05
+    private const val WEBP_LOSSY_SLOPE = 0.30
     private const val WEBP_LOSSLESS_PIXEL_BYTES = 1.2
     private const val PNG_PIXEL_BYTES = 2.6
 
@@ -292,7 +312,7 @@ object ExportEstimate {
         val q = quality.coerceIn(ExportRules.QUALITY_MIN, ExportRules.QUALITY_MAX) / 100.0
         val megabytes = when (format) {
             ExportFormat.Png -> pixelCount * PNG_PIXEL_BYTES / 1_000_000.0
-            ExportFormat.Jpeg -> pixelCount * (JPEG_BASE + JPEG_SLOPE * q * q * q) / 1_000_000.0
+            ExportFormat.Jpeg -> pixelCount * jpegBytesPerPixel(quality) / 1_000_000.0
             ExportFormat.WebP ->
                 if (webpLossless) {
                     pixelCount * WEBP_LOSSLESS_PIXEL_BYTES / 1_000_000.0
@@ -303,17 +323,9 @@ object ExportEstimate {
         return (megabytes * 1_000_000.0).toLong()
     }
 
-    fun formatBytes(bytes: Long): String {
-        if (bytes <= 0L) return "—"
-        val kb = bytes / 1024.0
-        return if (kb >= 1024) {
-            val mb = (kb / 1024.0 * 10).roundToInt() / 10.0
-            "$mb MB"
-        } else {
-            val rounded = (kb * 10).roundToInt() / 10.0
-            "$rounded KB"
-        }
-    }
+    /** 与手机导出面板共用 [com.framemark.native.product.formatExportBytes]。 */
+    fun formatBytes(bytes: Long): String =
+        com.framemark.native.product.formatExportBytes(bytes)
 
     /** 预览列的那一行：“约 4000 × 3000 px · 约 3.2 MB”。 */
     fun previewLine(

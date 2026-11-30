@@ -758,6 +758,18 @@ private fun ExportFormColumn(
         if (ExportRules.qualityApplies(settings.format, settings.webpLossless)) {
             ExportField("质量") {
                 Column {
+                    // 三档快捷（2026-11-24）：100 存档 / 95 标准 / 90 省空间。
+                    // 滑杆仍保留，用于 60–100 之间的细调（`jpegQuality` 本机设置）。
+                    DlgSegment(
+                        options = com.framemark.native.product.ExportQuality.entries.map {
+                            it.jpeg.toString() to it.label
+                        },
+                        selected = com.framemark.native.product.ExportQuality.nearest(qualityValue)
+                            .jpeg.toString(),
+                        onSelect = { onQualityText(it) },
+                        description = "质量档",
+                    )
+                    Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FmSlider(
                             value = qualityValue.toFloat(),
@@ -790,7 +802,7 @@ private fun ExportFormColumn(
                     }
                     Spacer(Modifier.height(4.dp))
                     DlgNote(
-                        qualityError ?: "默认 ${ExportRules.QUALITY_DEFAULT}。只保存在本机，不写入跨端预设。",
+                        qualityError ?: "100 存档 / 95 标准 / 90 省空间；滑杆可细调 ${ExportRules.QUALITY_MIN}–${ExportRules.QUALITY_MAX}。只保存在本机。",
                         error = qualityError != null,
                     )
                 }

@@ -72,6 +72,7 @@ import com.framemark.native.workflow.OverlaySpec
 import com.framemark.native.workflow.PreviewGeometry
 import com.framemark.native.workflow.PrimaryButton
 import com.framemark.native.product.ExportFormat
+import com.framemark.native.product.ExportQuality
 import com.framemark.native.product.UltraHdr
 import com.framemark.native.workflow.SheetFieldLabel
 import com.framemark.native.workflow.SheetNote
@@ -174,28 +175,75 @@ fun PhoneExportSheet(
     // Whether the active photo really carries an Ultra HDR gain map. Read off the UI
     // thread: UltraHdr.locate() takes the whole buffer, and a photo is tens of MB.
     var hdrGainMap by remember(photoPath) { mutableStateOf(false) }
+    // 增益图本身的字节数：保留 HDR 时这笔会附加在成片里，预估体积要算上。
+    var hdrGainMapBytes by remember(photoPath) { mutableStateOf(0L) }
     // HEIC 导入时把原始文件留成 `<照片>.hdrsrc`：增益图在里面，但当前版本还不会用它合成。
     var hdrHeifSource by remember(photoPath) { mutableStateOf(false) }
     LaunchedEffect(photoPath) {
         val path = photoPath
         if (path.isNullOrBlank()) {
             hdrGainMap = false
+            hdrGainMapBytes = 0L
             hdrHeifSource = false
         } else {
-            val (gainMap, heifSource) = withContext(Dispatchers.IO) {
+            val (gainMap, gainBytes, heifSource) = withContext(Dispatchers.IO) {
                 val bytes = runCatching { platform?.readBytes(path) }.getOrNull()
-                val hasGainMap = bytes != null && UltraHdr.locate(bytes) != null
-                val hasHeif = !hasGainMap && runCatching { platform?.exists("$path.hdrsrc") == true }
+                val located = bytes?.let { UltraHdr.locate(it) }
+                val hasHeif = located == null && runCatching { platform?.exists("$path.hdrsrc") == true }
                     .getOrDefault(false)
-                hasGainMap to hasHeif
+                Triple(located != null, located?.size ?: 0L, hasHeif)
             }
             hdrGainMap = gainMap
+            hdrGainMapBytes = gainBytes
             hdrHeifSource = heifSource
             // 照片自带增益图时**默认开启**保留 HDR：用户不必自己发现这个开关。
             if (PhoneExportOptions.hdrDefaultOn(gainMap) && !settings.preserveHdr) {
                 session.export = PhoneExportOptions.applyPreserveHdr(settings, true)
             }
         }
+    }
+
+    // 预估体积（2026-11-24）：把这张成片的小样真编码一次，再按像素外推。
+    // 换照片 / 换卡 / 换质量 / 换尺寸 / 开关 HDR 都要重算；结果由探针自己缓存。
+    var estimateBytes by remember(photoPath, card?.id) { mutableStateOf<Long?>(null) }
+    var estimatePending by remember(photoPath, card?.id) { mutableStateOf(false) }
+    LaunchedEffect(
+        photoPath,
+        card?.id,
+        design,
+        outputPixels?.width,
+        outputPixels?.height,
+        settings.quality,
+        settings.format,
+        settings.preserveHdr,
+        hdrGainMapBytes,
+    ) {
+        val cardId = card?.id
+        val snapshot = design
+        val pixels = outputPixels
+        if (!native || cardId == null || snapshot == null || pixels == null) {
+            estimateBytes = null
+            estimatePending = false
+            return@LaunchedEffect
+        }
+        estimatePending = estimateBytes == null
+        val measured = withContext(Dispatchers.IO) {
+            runCatching {
+                com.framemark.native.workflow.ExportSizeProbe.estimate(
+                    cardId = cardId,
+                    design = snapshot,
+                    photoPath = photoPath,
+                    canvasWidth = pixels.width,
+                    canvasHeight = pixels.height,
+                    quality = settings.quality,
+                    format = settings.format,
+                    gainMapBytes = if (settings.preserveHdr && hdrGainMap) hdrGainMapBytes else 0L,
+                    outputDirectory = platform?.exportDir,
+                )
+            }.getOrNull()
+        }
+        estimateBytes = measured
+        estimatePending = false
     }
 
     fun update(next: com.framemark.native.product.ExportSettings) {
@@ -332,6 +380,7 @@ fun PhoneExportSheet(
             ExportDoneContent(
                 result = current,
                 note = note,
+                        quality = settings.tier,
                 busy = busyNow,
                 sharing = sharing,
                 publishing = publishing,
@@ -368,6 +417,9 @@ fun PhoneExportSheet(
                 onPreserveHdr = { update(PhoneExportOptions.applyPreserveHdr(settings, it)) },
                 onFormat = { update(PhoneExportOptions.applyFormat(settings, it)) },
                 onSize = { id -> update(PhoneExportOptions.applySizeChoice(settings, id)) },
+                onQuality = { tier -> update(PhoneExportOptions.applyQuality(settings, tier)) },
+                estimateBytes = estimateBytes,
+                estimatePending = estimatePending,
                 onShare = { if (busyNow) Unit else generate(shareAfter = true) },
                 onSave = { if (busyNow) Unit else generate(shareAfter = false) },
                 onClose = { if (!busyNow) onDismiss() },
@@ -436,10 +488,14 @@ private fun ExportSheetHeader(onClose: () -> Unit) {
 }
 
 /** 返修 P2-2: the promise the chosen format really keeps, in the demo's `.pexp-prev` line. */
-private fun formatQualityLabel(format: ExportFormat, webpLossless: Boolean): String = when (format) {
-    ExportFormat.Jpeg -> "JPG · 质量 100"
+private fun formatQualityLabel(
+    format: ExportFormat,
+    webpLossless: Boolean,
+    quality: ExportQuality,
+): String = when (format) {
+    ExportFormat.Jpeg -> "JPG · 质量 ${quality.jpeg}"
     ExportFormat.Png -> "PNG · 无损"
-    ExportFormat.WebP -> if (webpLossless) "WebP · 无损" else "WebP · 质量 100"
+    ExportFormat.WebP -> if (webpLossless) "WebP · 无损" else "WebP · 质量 ${quality.jpeg}"
 }
 
 /**
@@ -520,6 +576,8 @@ private fun ExportPreviewRow(
 private fun ColumnScope.ExportDoneContent(
     result: ExportResult,
     note: String?,
+    /** 这次真正写出去的画质档；结果行要说真话，不能永远印「质量 100」。 */
+    quality: ExportQuality,
     busy: Boolean,
     sharing: Boolean,
     publishing: Boolean,
@@ -587,7 +645,7 @@ private fun ColumnScope.ExportDoneContent(
                     append("${result.width} × ${result.height} px · ")
                 }
                 append(result.formatLabel)
-                append(" · 质量 100")
+                append(" · 质量 ${quality.jpeg}")
             },
             style = FmType.labelSmall.copy(fontSize = 12.sp),
             color = FmPalette.onSurfaceMuted,
@@ -691,6 +749,10 @@ internal fun ColumnScope.ExportFormContent(
     onPreserveHdr: (Boolean) -> Unit,
     onFormat: (ExportFormat) -> Unit,
     onSize: (String) -> Unit,
+    onQuality: (ExportQuality) -> Unit,
+    /** 预估成片字节（探针真编码一次小样）；null = 算不出来。 */
+    estimateBytes: Long? = null,
+    estimatePending: Boolean = false,
     onShare: () -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
@@ -722,7 +784,7 @@ internal fun ColumnScope.ExportFormContent(
             } else {
                 PhoneExportOptions.sizeCaption(settings)
             },
-            formatLabel = formatQualityLabel(format, settings.webpLossless),
+            formatLabel = formatQualityLabel(format, settings.webpLossless, settings.tier),
         )
         Column {
             ExportFieldLabel(label = "格式")
@@ -752,6 +814,27 @@ internal fun ColumnScope.ExportFormContent(
                 selected = PhoneExportOptions.selectedSizeId(settings),
                 onSelect = onSize,
                 label = "尺寸",
+            )
+        }
+        Column {
+            // 预估体积就印在「画质」这一行的右手：选档位时同时看到体积代价。
+            ExportFieldLabel(
+                label = "画质",
+                value = when {
+                    estimateBytes != null ->
+                        PhoneExportOptions.qualityOf(settings).label +
+                            " · 约 " + com.framemark.native.product.formatExportBytes(estimateBytes)
+                    estimatePending -> PhoneExportOptions.qualityOf(settings).label + " · 估算中…"
+                    else -> PhoneExportOptions.qualityOf(settings).label
+                },
+            )
+            PhoneSegmented(
+                options = PhoneExportOptions.QUALITIES.map { it.name to it.label },
+                selected = PhoneExportOptions.qualityOf(settings).name,
+                onSelect = { name ->
+                    ExportQuality.entries.firstOrNull { it.name == name }?.let(onQuality)
+                },
+                label = "画质",
             )
         }
         // Ultra HDR: the same switch as the desktop export dialog. Visible even when
@@ -788,7 +871,6 @@ internal fun ColumnScope.ExportFormContent(
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ExportNote("Android 导出质量固定为 100")
             // The one option-dependent row keeps a two-line shelf (see
             // PhoneExportSheetLayout): 格式 / 尺寸 may change its text but not the
             // sheet's height.

@@ -37,4 +37,10 @@ data class ExportSettings(
 ) {
     /** Long edge handed to the engine; null means "keep the source size". */
     val effectiveLongEdge: Int? get() = if (sizeMode == ExportSizeMode.LongEdge) longEdge else null
+
+    /** 三档里的哪一档：100 / 95 / 90 之外的值（如 `jpegQuality=86`）落到最近一档。 */
+    val tier: ExportQuality get() = ExportQuality.nearest(quality)
+
+    /** 选一档，写回质量值本身（引擎只认整数）。 */
+    fun withTier(tier: ExportQuality): ExportSettings = copy(quality = tier.jpeg)
 }
