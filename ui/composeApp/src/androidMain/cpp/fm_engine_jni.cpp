@@ -172,6 +172,14 @@ void fm_hand_free_string(char *ptr);
 }
 #endif
 
+// 导出画质的跨语言约定：Kotlin 传 0–100 的浮点，编码器收 1–100 的整数。
+// D-027 只锁 4:4:4 与默认 100，质量本身由调用方决定（2026-11-24 三档 100/95/90）。
+static unsigned int JpegQuality(jfloat quality) {
+  if (!(quality > 0.0f)) return 100u;
+  const float clamped = quality > 100.0f ? 100.0f : quality;
+  return static_cast<unsigned int>(clamped + 0.5f);
+}
+
 #ifdef FM_EXPORT_LINKED
 extern "C" {
 char *fm_export_png(const char *png_path, const char *icc_path, const char *exif_src,
@@ -182,8 +190,9 @@ char *fm_export_webp(const char *png_path, const char *icc_path, const char *exi
                      const char *out_webp, const char *report_json);
 char *fm_export_jpeg_rgba(const unsigned char *rgba, size_t len, unsigned int w,
                           unsigned int h, const char *icc_path, const char *exif_src,
-                          int remove_gps, int keep_thumb, const char *out_jpeg,
-                          const char *report_json, unsigned long long render_ms);
+                          int remove_gps, int keep_thumb, unsigned int quality,
+                          const char *out_jpeg, const char *report_json,
+                          unsigned long long render_ms);
 char *fm_export_webp_rgba(const unsigned char *rgba, size_t len, unsigned int w,
                           unsigned int h, const char *icc_path, const char *exif_src,
                           int remove_gps, int keep_thumb, int lossless, float quality,
@@ -418,7 +427,8 @@ Java_com_framemark_native_engine_NativeEngineProbe_nativeRenderExportDesign(
       ? fm_export_webp_rgba(rgba, len, width, height, icc.get(), exif_src_s.get(),
                             remove_gps, keep_thumb, lossless, quality, out.get(), report.get(), render_ms)
       : fm_export_jpeg_rgba(rgba, len, width, height, icc.get(), exif_src_s.get(),
-                            remove_gps, keep_thumb, out.get(), report.get(), render_ms);
+                            remove_gps, keep_thumb, JpegQuality(quality), out.get(),
+                            report.get(), render_ms);
   fm_rgba_ir_free(handle);
   if (json == nullptr) return ErrorEnvelope(env, "RGBA export returned no envelope");
   jstring result = env->NewStringUTF(json);
@@ -479,7 +489,8 @@ Java_com_framemark_native_engine_NativeEngineProbe_nativeRenderExportHand(
       ? fm_export_webp_rgba(rgba, len, width, height, icc.get(), exif_src_s.get(),
                             remove_gps, keep_thumb, lossless, quality, out.get(), report.get(), render_ms)
       : fm_export_jpeg_rgba(rgba, len, width, height, icc.get(), exif_src_s.get(),
-                            remove_gps, keep_thumb, out.get(), report.get(), render_ms);
+                            remove_gps, keep_thumb, JpegQuality(quality), out.get(),
+                            report.get(), render_ms);
   fm_rgba_hand_free(handle);
   if (json == nullptr) return ErrorEnvelope(env, "RGBA export returned no envelope");
   jstring result = env->NewStringUTF(json);

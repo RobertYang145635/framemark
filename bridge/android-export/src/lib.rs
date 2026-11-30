@@ -67,7 +67,12 @@ pub fn decode_png_rgba(png: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
     Ok((rgba, w as u32, h as u32))
 }
 
-fn encode_jpeg_444(rgba: &mut [u8], w: u32, h: u32) -> Result<Vec<u8>, String> {
+/// JPEG 编码：**质量由调用方给**（D-027 只锁定 4:4:4 与默认 100）。
+///
+/// 2026-11-24：这里以前写死 `QUALITY`（100），于是 App 里选 95/90 也照样编码 100 ——
+/// 同一张 12.6 MP 的照片，原图 5.6 MB，导出 11.6 MB，三档画质形同虚设。现在把
+/// `renderExportDesign(... quality ...)` 一路传下来的值用上；`Downsample::No` 不变。
+fn encode_jpeg_444(rgba: &mut [u8], w: u32, h: u32, quality: u32) -> Result<Vec<u8>, String> {
     let info = srgb_info(w, h);
     let pixmap = Pixmap::new(&info, rgba, w as usize * 4).ok_or("Pixmap::new failed")?;
     let mut out = Vec::new();
@@ -75,7 +80,7 @@ fn encode_jpeg_444(rgba: &mut [u8], w: u32, h: u32) -> Result<Vec<u8>, String> {
         &pixmap,
         &mut out,
         &jpeg_encoder::Options {
-            quality: QUALITY,
+            quality: quality.clamp(1, 100),
             downsample: jpeg_encoder::Downsample::No,
             ..Default::default()
         },
@@ -98,11 +103,12 @@ pub fn encode_export(
     source_jpeg: Option<&[u8]>,
     remove_gps: bool,
     keep_thumbnail: bool,
+    quality: u32,
 ) -> Result<(Vec<u8>, serde_json::Value), String> {
     if rgba.len() != (w as usize) * (h as usize) * 4 {
         return Err(format!("rgba length {} != {w}x{h}x4", rgba.len()));
     }
-    let mut out = encode_jpeg_444(rgba, w, h)?;
+    let mut out = encode_jpeg_444(rgba, w, h, quality)?;
     if let Some(icc) = icc {
         out = jpegmeta::insert_icc(&out, icc)?;
     }
@@ -126,7 +132,7 @@ pub fn encode_export(
         .map(jpegmeta::subsampling_label)
         .unwrap_or_else(|| "?".to_string());
     let report = serde_json::json!({
-        "w": w, "h": h, "bytes": out.len(), "quality": QUALITY,
+        "w": w, "h": h, "bytes": out.len(), "quality": quality.clamp(1, 100),
         "subsampling": subsampling, "iccBytes": icc_bytes,
         "hasExif": info.has_exif, "app1Bytes": app1_bytes, "thumbnailBytes": thumb_bytes,
         "removeGps": remove_gps, "keepThumbnail": keep_thumbnail,
@@ -146,10 +152,11 @@ pub fn encode_export_rgba(
     remove_gps: bool,
     keep_thumbnail: bool,
     render_ms: u64,
+    quality: u32,
 ) -> Result<(Vec<u8>, serde_json::Value), String> {
     let t0 = std::time::Instant::now();
     let (bytes, mut report) =
-        encode_export(rgba, w, h, icc, source_jpeg, remove_gps, keep_thumbnail)?;
+        encode_export(rgba, w, h, icc, source_jpeg, remove_gps, keep_thumbnail, quality)?;
     if let Some(obj) = report.as_object_mut() {
         obj.insert(
             "msEncode".into(),
@@ -180,6 +187,7 @@ pub fn encode_export_png(
         source_jpeg,
         remove_gps,
         keep_thumbnail,
+        QUALITY,
     )?;
     if let Some(obj) = report.as_object_mut() {
         obj.insert(
@@ -377,6 +385,7 @@ pub extern "C" fn fm_export_jpeg(
     exif_src: *const c_char,
     remove_gps: i32,
     keep_thumb: i32,
+    quality: u32,
     out_path: *const c_char,
     report_path: *const c_char,
 ) -> *mut c_char {
@@ -395,6 +404,7 @@ pub extern "C" fn fm_export_jpeg(
             src.as_deref(),
             remove_gps != 0,
             keep_thumb != 0,
+            quality,
         )?;
         write_outputs(out_path, report_path, &bytes, &report)?;
         Ok(report)
@@ -414,6 +424,7 @@ pub extern "C" fn fm_export_jpeg_rgba(
     exif_src: *const c_char,
     remove_gps: i32,
     keep_thumb: i32,
+    quality: u32,
     out_path: *const c_char,
     report_path: *const c_char,
     render_ms: u64,
@@ -443,6 +454,7 @@ pub extern "C" fn fm_export_jpeg_rgba(
             remove_gps != 0,
             keep_thumb != 0,
             render_ms,
+            quality,
         )?;
         write_outputs(out_path, report_path, &bytes, &report)?;
         Ok(report)
