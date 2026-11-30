@@ -15,7 +15,9 @@ import kotlin.math.abs
  */
 enum class ExportQuality(val jpeg: Int, val label: String, val note: String) {
     Maximum(100, "高画质", "几乎不压缩 · 存档用"),
-    Standard(95, "标准", "肉眼几乎无差 · 体积约为 1/3"),
+    // 不写死倍数：q95 的实际体积取决于编码器的色度采样（4:4:4 约减半、4:2:0 更小），
+    // 界面上的具体数字由「预估体积」按真编码给出。
+    Standard(95, "标准", "肉眼几乎无差 · 体积明显更小"),
     Compact(90, "省空间", "分享用 · 体积最小");
 
     companion object {
