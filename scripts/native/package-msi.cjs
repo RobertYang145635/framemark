@@ -80,6 +80,10 @@ function main () {
 
   // 2) Product：per-user 安装，开始菜单 + 桌面快捷方式。
   const label = args.label
+  // RC labels share a numeric ProductVersion. Replace the previous test build
+  // in the install transaction instead of registering two owners of its files.
+  const rcVersion = label.match(/^(\d+\.\d+\.\d+)-rc\d+$/)?.[1]
+  const rcUpgrade = rcVersion === args.version ? ' AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"' : ''
   const shortcutArgs = [
     '-Dfile.encoding=UTF-8',
     `-Dframemark.build.label=${label}`,
@@ -92,7 +96,7 @@ function main () {
            Manufacturer="FrameMark" UpgradeCode="{8E0B6F9C-2D6A-4D1B-9C1B-6B7F3A2E9C10}">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
              InstallPrivileges="limited" Platform="x64" SummaryCodepage="1252" />
-    <MajorUpgrade DowngradeErrorMessage="A newer FrameMark is already installed." />
+    <MajorUpgrade${rcUpgrade} DowngradeErrorMessage="A newer FrameMark is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="FrameMarkIcon" SourceFile="${esc(icon)}" />
     <Property Id="ARPPRODUCTICON" Value="FrameMarkIcon" />

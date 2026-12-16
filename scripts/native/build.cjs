@@ -2001,7 +2001,8 @@ async function main (options) {
     // 5. release-package-smoke: launch the packaged launcher once, require a live
     // javaw that owns a real window, capture it, kill it and require no leftovers.
     if (releaseDeliverables) {
-      const smokeShot = path.join(stagingDir, 'smoke.png')
+      // The installer harvests every file in staging. Keep test evidence out.
+      const smokeShot = path.join(logRoot, 'release-package-smoke.png')
       const smokeScript = path.join(tmpRoot, 'release-smoke.ps1')
       fs.writeFileSync(smokeScript, RELEASE_SMOKE_SCRIPT, 'utf8')
       const powershellExe = locateOnPath('powershell.exe') || path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
