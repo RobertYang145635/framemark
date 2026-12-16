@@ -19,6 +19,7 @@ class RegistryInspectorLoad(
     }
 
     fun modelFor(cardId: String, cardName: String, category: String, categoryName: String): InspectorCardModel? {
+        if (cardId == InspectorModelFactory.canvasModel.cardId) return InspectorModelFactory.canvasModel
         val spec = registry.card(cardId) ?: return null
         return RegistryInspectorFactory.build(cardId, cardName, category, categoryName, spec, binding).model
     }

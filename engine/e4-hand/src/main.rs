@@ -18,6 +18,7 @@ mod fonts;
 mod gpu;
 mod hand;
 mod jsval;
+mod layers;
 mod lines;
 // Interactive source decode, shared with the Android bridges (read-only reuse,
 // same `#[path]` convention as the hand modules below).
@@ -47,7 +48,7 @@ use skia_safe::{Data, Image};
 use canvas::Ctx2D;
 use draw::{Env, Images, LayoutEnv};
 use fonts::HandFonts;
-use hand::{Card, Exif};
+use hand::Exif;
 use report::Report;
 use text::TextEngine;
 
@@ -798,23 +799,15 @@ fn render(args: &[String]) -> Result<(), String> {
         ),
     };
 
-    let cards = hand::load_cards(&cards_path)?;
-    let card: &Card = cards
-        .cards
-        .iter()
-        .find(|c| c.card == card_id)
-        .ok_or_else(|| format!("card '{card_id}' not in {}", cards_path.display()))?;
-    let design = hand::load_design(&card.design)?;
+    let input = arg(args, "canvas-design", "");
+    let canvas_path = (!input.is_empty()).then(|| Path::new(&input));
+    let (card, design) = hand::render_input(&cards_path, &card_id, canvas_path)?;
+    let card = &card;
     let tables = match PREVIEW_TABLES.with(|cell| cell.borrow_mut().take()) {
         Some((cached_dir, tables)) if cached_dir == hand_dir => tables,
         _ => hand::load_tables(&hand_dir)?,
     };
-    let def = tables
-        .templates
-        .iter()
-        .find(|t| t.id == card.template_id)
-        .ok_or_else(|| format!("template '{}' not in hand/templates.json", card.template_id))?;
-    let mut params = hand::merge_params(&def.defaults_map(), &design.params);
+    let mut params = hand::render_params(&tables, card, &design)?;
     // Stale capture text must not outlive the sample photo: designs carried over
     // from another photo can hold slotText overrides equal to the card's captured
     // sample strings ("PANASONIC", "DC-S1", ...). Those are not user edits, so drop

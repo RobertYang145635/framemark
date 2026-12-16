@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.framemark.native.product.FmLog
 import com.framemark.native.product.Heif
+import com.framemark.native.product.WatermarkAsset
 import com.framemark.native.product.update.installUpdateContext
 
 class MainActivity : ComponentActivity() {
@@ -260,11 +261,19 @@ class MainActivity : ComponentActivity() {
         Thread {
             runCatching {
                 val mime = contentResolver.getType(uri).orEmpty()
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                val options = BitmapFactory.Options().apply {
+                    inSampleSize = WatermarkAsset.decodeSampleSize(bounds.outWidth, bounds.outHeight)
+                }
                 val bitmap = contentResolver.openInputStream(uri).use { input ->
-                    BitmapFactory.decodeStream(input)
+                    BitmapFactory.decodeStream(input, null, options)
                 } ?: error("cannot decode watermark $mime")
                 importWatermarkBitmap(bitmap, mime)
-            }.onFailure { FmLog.warn("FM_WATERMARK_PICK_FAIL") { "${it.message}"} }
+            }.onFailure {
+                FmLog.warn("FM_WATERMARK_PICK_FAIL") { "${it.message}" }
+                runOnUiThread { Toast.makeText(this, "图片读取失败，请选择较小的图片", Toast.LENGTH_SHORT).show() }
+            }
         }.start()
     }
 

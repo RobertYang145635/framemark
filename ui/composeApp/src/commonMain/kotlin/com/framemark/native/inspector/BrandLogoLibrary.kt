@@ -383,9 +383,23 @@ fun BrandLogoLibraryDialog(
     session: DesignSession,
     onDismiss: () -> Unit,
 ) {
+    BrandLogoPicker(
+        current = (session.value(control) as? String).orEmpty(),
+        onChoose = { session.set(control, it) },
+        onDismiss = onDismiss,
+        allowAutomatic = true,
+    )
+}
+
+@Composable
+internal fun BrandLogoPicker(
+    current: String = "",
+    onChoose: (String) -> Unit,
+    onDismiss: () -> Unit,
+    allowAutomatic: Boolean = false,
+) {
     val brands = remember { mutableStateOf<List<LogoBrand>>(emptyList()) }
     LaunchedEffect(Unit) { LogoBrandCatalog.load().let { brands.value = it } }
-    val current = (session.value(control) as? String).orEmpty()
     var query by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("all") }
     var openedBrand by remember { mutableStateOf<LogoBrand?>(null) }
@@ -420,7 +434,7 @@ fun BrandLogoLibraryDialog(
                     )
                     Text(
                         text = openedBrand?.let { "${it.label} · ${it.cn} · ${it.versions.size} 个版本" }
-                            ?: "${brands.value.size} 个品牌 · 当前底色：浅色",
+                            ?: "${brands.value.size} 个品牌 · 选择字标",
                         style = FmType.labelSmall,
                         color = FmPalette.onSurfaceMuted,
                     )
@@ -444,10 +458,7 @@ fun BrandLogoLibraryDialog(
                     onQuery = { query = it },
                     group = group,
                     onGroup = { group = it },
-                    onAuto = {
-                        session.set(control, "")
-                        onDismiss()
-                    },
+                    onAuto = if (allowAutomatic) ({ onChoose(""); onDismiss() }) else null,
                 )
                 Spacer(Modifier.height(FmSpacing.sm))
                 if (filtered.isEmpty()) {
@@ -466,7 +477,7 @@ fun BrandLogoLibraryDialog(
                                 onClick = {
                                     // One-version brands apply directly, like the webview page.
                                     if (brand.versions.size <= 1) {
-                                        brand.versions.singleOrNull()?.primaryStem?.let { session.set(control, it) }
+                                        brand.versions.singleOrNull()?.primaryStem?.let(onChoose)
                                         onDismiss()
                                     } else {
                                         openedBrand = brand
@@ -489,7 +500,7 @@ fun BrandLogoLibraryDialog(
                         current = current,
                         onBack = { openedBrand = null },
                         onPick = { stem ->
-                            session.set(control, stem)
+                            onChoose(stem)
                             onDismiss()
                         },
                     )
@@ -505,7 +516,7 @@ private fun Toolbar(
     onQuery: (String) -> Unit,
     group: String,
     onGroup: (String) -> Unit,
-    onAuto: () -> Unit,
+    onAuto: (() -> Unit)?,
 ) {
     Column {
         BasicTextField(
@@ -550,7 +561,7 @@ private fun Toolbar(
                 )
             }
             Spacer(Modifier.weight(1f))
-            Text(
+            if (onAuto != null) Text(
                 text = "自动匹配",
                 style = FmType.labelMedium,
                 color = FmPalette.primaryStrong,
@@ -564,9 +575,15 @@ private fun Toolbar(
     }
 }
 
+// A black wordmark still needs a light swatch when the system theme is dark.
+private fun logoSwatch(cut: LogoCut?): Color =
+    if (cut?.ink == "light" || cut?.assetKey?.endsWith("_white") == true) Color(0xFF34383C)
+    else Color(0xFFF0F2EF)
+
 @Composable
 private fun BrandCard(brand: LogoBrand, active: Boolean, onClick: () -> Unit) {
     val bitmap = rememberPreview(brand.preview)
+    val cut = (brand.versions.find { it.id == brand.canonicalVersion } ?: brand.versions.firstOrNull())?.cuts?.firstOrNull()
     val singleAssetKey = brand.versions.singleOrNull()?.primaryStem
     var available by remember(singleAssetKey) { mutableStateOf(brand.versions.size > 1) }
     LaunchedEffect(singleAssetKey, brand.versions.size) {
@@ -592,7 +609,7 @@ private fun BrandCard(brand: LogoBrand, active: Boolean, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .height(56.dp)
                 .clip(RoundedCornerShape(FmRadii.input))
-                .background(FmPalette.surfaceMuted),
+                .background(logoSwatch(cut)),
             contentAlignment = Alignment.Center,
         ) {
             if (bitmap != null) {
@@ -702,7 +719,7 @@ private fun VersionRow(version: LogoVersion, selected: Boolean, onPick: (String)
                 modifier = Modifier
                     .size(width = 96.dp, height = 44.dp)
                     .clip(RoundedCornerShape(FmRadii.input))
-                    .background(FmPalette.surfaceMuted),
+                    .background(logoSwatch(version.cuts.firstOrNull())),
                 contentAlignment = Alignment.Center,
             ) {
                 if (bitmap != null) {

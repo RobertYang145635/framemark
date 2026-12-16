@@ -173,6 +173,10 @@ internal fun encodeDesign(design: PhotoDesign): String = buildString {
     append(",\"params\":").append(ProductJson.encodeValues(design.params))
     append(",\"text\":").append(ProductJson.encodeValues(design.text))
     append(",\"overlay\":").append(design.overlay?.let(::encodeOverlay) ?: "null")
+    // 空的图层栈不写这个键：没有自由画布的老文档保存后仍然逐字节不变。
+    if (design.layers.isNotEmpty()) {
+        append(",\"layers\":").append(CanvasLayers.encodeJson(design.layers))
+    }
     append('}')
 }
 
@@ -207,6 +211,7 @@ internal fun decodeDesign(raw: Any?, where: String): PhotoDesign {
     val params = ProductJson.decodeValues(map["params"], "$where.params")
     val text = ProductJson.decodeValues(map["text"], "$where.text")
     val overlay = map["overlay"]?.let { decodeOverlay(it, "$where.overlay") }
+    val layers = CanvasLayers.decode(map["layers"], "$where.layers")
     // Derived, not trusted: a document cannot claim "default" while carrying edits.
     val design = PhotoDesign(
         cardId = cardId,
@@ -218,6 +223,7 @@ internal fun decodeDesign(raw: Any?, where: String): PhotoDesign {
         params = params,
         text = text,
         overlay = overlay,
+        layers = layers,
     )
     return design.copy(
         baseDesign = (map.optionalBool("baseDesign", where) ?: false) && design.isUntouched,
@@ -281,16 +287,28 @@ internal object ProjectCodec {
             append(",\"selectedCardId\":").append(project.selectedCardId?.let(ProductJson::quote) ?: "null")
             append(",\"createdAt\":").append(project.createdAt)
             append(",\"updatedAt\":").append(project.updatedAt)
+            if (project.hiddenBatchIds.isNotEmpty()) {
+                append(",\"hiddenBatchIds\":")
+                append(project.hiddenBatchIds.sorted().joinToString(",", "[", "]", transform = ProductJson::quote))
+            }
+            if (project.hiddenRecentIds.isNotEmpty()) {
+                append(",\"hiddenRecentIds\":")
+                append(project.hiddenRecentIds.sorted().joinToString(",", "[", "]", transform = ProductJson::quote))
+            }
             append(",\"export\":").append(encodeExport(project.exportSettings))
             append(",\"photos\":[")
             append(project.photos.joinToString(",") { encodePhoto(it) })
-            append("],\"designs\":{")
-            append(
-                project.designs.entries.sortedBy { it.key }.joinToString(",") { (photoId, design) ->
+            append(']')
+            fun writeDesigns(name: String, values: Map<String, PhotoDesign>) {
+                append(',').append(ProductJson.quote(name)).append(":{")
+                append(values.entries.sortedBy { it.key }.joinToString(",") { (photoId, design) ->
                     ProductJson.quote(photoId) + ":" + encodeDesign(design)
-                },
-            )
-            append("},\"sharedDesign\":")
+                })
+                append('}')
+            }
+            writeDesigns("designs", project.designs)
+            if (project.canvasByPhoto.isNotEmpty()) writeDesigns("canvasByPhoto", project.canvasByPhoto)
+            append(",\"sharedDesign\":")
             append(project.sharedDesign?.let(::encodeDesign) ?: "null")
         }
         return document(Documents.PROJECT, PROJECT_SCHEMA_VERSION, body)
@@ -308,15 +326,18 @@ internal object ProjectCodec {
         if (activePhotoId != null && photos.none { it.id == activePhotoId }) {
             throw ProductDecodeException("project.activePhotoId 指向不存在的照片：$activePhotoId")
         }
-        val designs = LinkedHashMap<String, PhotoDesign>()
-        val designsRaw = root["designs"]
-        if (designsRaw != null) {
-            requireObject(designsRaw, "project.designs").forEach { (photoId, raw) ->
-                if (photos.none { it.id == photoId }) {
-                    throw ProductDecodeException("project.designs 含未知照片：$photoId")
-                }
-                designs[photoId] = decodeDesign(raw, "project.designs.$photoId")
+        val photoIds = photos.mapTo(mutableSetOf()) { it.id }
+        fun readDesigns(name: String): Map<String, PhotoDesign> {
+            val raw = root[name] ?: return emptyMap()
+            return requireObject(raw, "project.$name").mapValues { (photoId, value) ->
+                if (photoId !in photoIds) throw ProductDecodeException("project.$name 含未知照片：$photoId")
+                decodeDesign(value, "project.$name.$photoId")
             }
+        }
+        val designs = readDesigns("designs")
+        val canvases = readDesigns("canvasByPhoto").filter { (photoId, canvas) ->
+            canvas.cardId == CANVAS_ID && canvas.overlay == null &&
+                designs[photoId]?.let { it.cardId != CANVAS_ID } == true
         }
         val sharedDesign = root["sharedDesign"]?.let { raw ->
             val design = decodeDesign(raw, "project.sharedDesign")
@@ -331,7 +352,12 @@ internal object ProjectCodec {
             id = id,
             photos = photos,
             activePhotoId = activePhotoId,
+            hiddenBatchIds = (root["hiddenBatchIds"] as? List<*>)?.filterIsInstance<String>()
+                ?.toSet()?.intersect(photos.map { it.id }.toSet()).orEmpty(),
+            hiddenRecentIds = (root["hiddenRecentIds"] as? List<*>)?.filterIsInstance<String>()
+                ?.toSet()?.intersect(photos.map { it.id }.toSet()).orEmpty(),
             designs = designs,
+            canvasByPhoto = canvases,
             sharedDesign = sharedDesign,
             selectedCardId = root.optionalString("selectedCardId", "project"),
             exportSettings = decodeExport(root["export"], "project.export"),

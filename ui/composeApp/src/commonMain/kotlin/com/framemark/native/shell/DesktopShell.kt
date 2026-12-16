@@ -86,6 +86,7 @@ import com.framemark.native.theme.FmPalette
 import com.framemark.native.theme.FmRadii
 import com.framemark.native.theme.FmSpacing
 import com.framemark.native.theme.FmType
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.BatchJobStatus
 import com.framemark.native.product.PhotoRef
 import com.framemark.native.workflow.AppExitGate
@@ -238,6 +239,9 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
     var helpOpen by remember { mutableStateOf(false) }
     var aboutOpen by remember { mutableStateOf(false) }
     var applyDesignOpen by remember { mutableStateOf(false) }
+    var resetConfirmOpen by remember { mutableStateOf(false) }
+    val canvas = com.framemark.native.shell.desktop.desktopCanvasEditing(projects)
+    val activeCanvas = canvas?.takeIf { stageMode == StageMode.Edit && selectedCard?.id == CANVAS_ID }
     // 新手教程：一层整窗覆盖，不是第四个 StageMode，也不动顶栏的 编辑 / 批量导出。
     // 首次启动在**首帧之后**才判定（`withFrameNanos`），免得工作区先闪一下再被盖住。
     val onboardingStore = remember { WorkflowOnboardingStore() }
@@ -301,6 +305,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
 
 
     fun requestExport(): Boolean {
+        activeCanvas?.finishText()
         val photo = projects.activePhoto
         val design = projects.activeDesign
         if (photo != null && design == null) {
@@ -308,7 +313,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
             return false
         }
         if (photo != null && design?.cardId != selectedCard?.id) {
-            val card = (libraryState as? LibraryLoadState.Ready)?.snapshot?.cards
+            val card = (libraryState as? LibraryLoadState.Ready)?.snapshot?.projectCards
                 ?.firstOrNull { it.id == design?.cardId }
             if (card == null) {
                 importNotice = "当前照片的边框暂时不可用，请重新选择边框后再导出。"
@@ -419,7 +424,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
     // 与手机端同一个坑：`LaunchedEffect(Unit)` 捕获的是首次组合的 `libraryIndex`
     // （那时还是 null），撤销跨边框就永远指不回上一张卡 —— 历史被消耗掉，画面不动。
     // 见 [UndoCardTarget]。
-    val undoCardTarget = remember { UndoCardTarget { libraryIndex?.cards.orEmpty() } }
+    val undoCardTarget = remember { UndoCardTarget { libraryIndex?.snapshot?.projectCards.orEmpty() } }
     // 当前会话里的值是从哪张照片读出来的：同照片的重新水合 = 换了边框，它不能清撤销栈
     // （换边框这一步就是用户要回去的那一步，P0-2）；换照片才清。
     var hydratedPhotoId by remember { mutableStateOf<String?>(null) }
@@ -435,7 +440,14 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
             if (cardId == null) {
                 selectedCard = null
             } else {
-                undoCardTarget.resolve(cardId)?.let { restored -> selectedCard = restored }
+                undoCardTarget.resolve(cardId)?.let { restored ->
+                    if (projects.activeDesign?.cardId != cardId &&
+                        (cardId == CANVAS_ID || projects.activeDesign?.cardId == CANVAS_ID)
+                    ) {
+                        projects.restoreCard(cardId, restored.systemStyle)
+                    }
+                    selectedCard = restored
+                }
             }
         }
     }
@@ -482,7 +494,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
             selectedCard = null
             return@LaunchedEffect
         }
-        val card = ready.snapshot.cards.firstOrNull { it.id == design.cardId }
+        val card = ready.snapshot.projectCards.firstOrNull { it.id == design.cardId }
         if (card == null) {
             selectedCard = null
             return@LaunchedEffect
@@ -502,7 +514,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
             return@LaunchedEffect
         }
         val ready = libraryState as? LibraryLoadState.Ready ?: return@LaunchedEffect
-        val card = restoredCardOf(projects.activeDesign?.cardId, ready.snapshot.cards)
+        val card = restoredCardOf(projects.activeDesign?.cardId, ready.snapshot.projectCards)
             ?: return@LaunchedEffect
         selectedCard = card
         restoredSelection = true
@@ -519,7 +531,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
         val legacy = PresetStore.items
         if (legacy.isEmpty()) return@LaunchedEffect
         val converted = legacy.mapNotNull { item ->
-            val card = (libraryState as? LibraryLoadState.Ready)?.snapshot?.cards
+            val card = (libraryState as? LibraryLoadState.Ready)?.snapshot?.projectCards
                 ?.firstOrNull { it.id == item.cardId } ?: return@mapNotNull null
             registry.modelFor(card.id, card.name, card.category, card.categoryName)
                 ?.let { legacyToPreset(item, card.id, card.systemStyle, it) }
@@ -563,7 +575,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
         val id = LaunchOptions.openCardId ?: return@LaunchedEffect
         val ready = libraryState as? LibraryLoadState.Ready ?: return@LaunchedEffect
         if (autoOpened) return@LaunchedEffect
-        val card = ready.snapshot.cards.firstOrNull { it.id == id }
+        val card = ready.snapshot.projectCards.firstOrNull { it.id == id }
         if (card != null) {
             selectedCard = card
             projects.applyCard(card.id, card.systemStyle)
@@ -762,6 +774,11 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                     selectedCardId = selectedCard?.id,
                     presets = projects.presets,
                     onOpenCard = { card -> openCard(card); layout.narrowPane = STAGE_PANE },
+                    onNoBorder = { canvas ->
+                        openCard(canvas)
+                        paramsPage = InspectorPage.Watermark
+                        layout.narrowPane = STAGE_PANE
+                    },
                     onHoverCard = { hoverCard = it },
                     onApplyPreset = { id ->
                         if (projects.applyPreset(id)) {
@@ -807,6 +824,9 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                 // preview（要抢在文本框之前）。
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    if (!textEditFocus.isEditing && !projects.projectWritesBlocked && !presetSheetOpen &&
+                        !exportSheetOpen && !helpOpen && !aboutOpen && !onboardingOpen && !applyDesignOpen &&
+                        !resetConfirmOpen && !holdOriginal && activeCanvas?.handleKey(event) == true) return@onKeyEvent true
                     val direction = DesktopArrowKeys.navigate(
                         key = event.key,
                         ctrl = event.isCtrlPressed,
@@ -840,6 +860,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                     }
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     val sheetOpen = presetSheetOpen || exportSheetOpen || helpOpen || aboutOpen || onboardingOpen
+                    if (applyDesignOpen || resetConfirmOpen) return@onPreviewKeyEvent false
                     if (event.key == Key.Escape) {
                         when {
                             onboardingOpen -> closeOnboarding(skipped = true)
@@ -847,6 +868,8 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                             helpOpen -> helpOpen = false
                             exportSheetOpen -> exportSheetOpen = false
                             presetSheetOpen -> presetSheetOpen = false
+                            textEditFocus.isEditing -> return@onPreviewKeyEvent false
+                            activeCanvas?.escape() == true -> Unit
                             else -> return@onPreviewKeyEvent false
                         }
                         return@onPreviewKeyEvent true
@@ -860,6 +883,12 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                         return@onPreviewKeyEvent true
                     }
                     if (!event.isCtrlPressed) return@onPreviewKeyEvent false
+                    if (activeCanvas != null && !textEditFocus.isEditing) {
+                        if (event.key == Key.Z && !event.isShiftPressed && activeCanvas.undo()) return@onPreviewKeyEvent true
+                        if ((event.key == Key.Y || event.key == Key.Z && event.isShiftPressed) && activeCanvas.redo()) {
+                            return@onPreviewKeyEvent true
+                        }
+                    }
                     when {
                         event.key == Key.Z && event.isShiftPressed -> {
                             val handled = session.redo()
@@ -919,7 +948,6 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
             // `.proj` 就带一个 chevron，而顶栏与舞台上不该有演示稿没有的 `⋯`。
             var savePresetOpen by remember { mutableStateOf(false) }
             var savePresetName by remember { mutableStateOf("") }
-            var resetConfirmOpen by remember { mutableStateOf(false) }
             fun openSavePreset() {
                 savePresetName = selectedCard?.name?.let { "$it 预设" }
                     ?: projects.activePhoto?.displayName?.substringBeforeLast('.')
@@ -961,12 +989,12 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                         else -> DesktopSaveState.Saved
                     },
                     batchMode = stageMode == StageMode.Batch,
-                    canUndo = session.history.canUndo,
-                    canRedo = session.history.canRedo,
+                    canUndo = activeCanvas?.canUndo == true || session.history.canUndo,
+                    canRedo = activeCanvas?.canRedo == true || session.history.canRedo,
                     onSelectEdit = { stageMode = StageMode.Edit },
                     onSelectBatch = { stageMode = StageMode.Batch },
-                    onUndo = { session.undo() },
-                    onRedo = { session.redo() },
+                    onUndo = { if (activeCanvas?.undo() != true) session.undo() },
+                    onRedo = { if (activeCanvas?.redo() != true) session.redo() },
                     onAddPhoto = addPhoto,
                     onOpenExport = { requestExport() },
                     onSavePreset = ::openSavePreset,
@@ -1001,7 +1029,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                     BatchWorkspace(
                         projects = projects,
                         cardName = { id ->
-                            (libraryState as? LibraryLoadState.Ready)?.snapshot?.cards
+                            (libraryState as? LibraryLoadState.Ready)?.snapshot?.projectCards
                                 ?.firstOrNull { it.id == id }?.name
                         },
                         // 批量与单张共用同一份导出设置：这里直接开同一个对话框，
@@ -1018,6 +1046,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                     )
                 } else {
                 DesktopColumnLayout(
+                    canvasEditing = activeCanvas,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
@@ -1146,7 +1175,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                 ProjectPresetSheet(
                     projects = projects,
                     cardLookup = { id ->
-                        (libraryState as? LibraryLoadState.Ready)?.snapshot?.cards?.firstOrNull { it.id == id }
+                        (libraryState as? LibraryLoadState.Ready)?.snapshot?.projectCards?.firstOrNull { it.id == id }
                     },
                     onDismiss = { presetSheetOpen = false },
                 )
@@ -1158,7 +1187,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
                 panelModel = panelModel,
                 selectedCard = selectedCard,
                 projects = projects,
-                cards = (libraryState as? LibraryLoadState.Ready)?.snapshot?.cards,
+                cards = (libraryState as? LibraryLoadState.Ready)?.snapshot?.projectCards,
                 onDismiss = { exportSheetOpen = false },
             )
             if (applyDesignOpen) {

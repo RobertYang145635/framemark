@@ -12,6 +12,9 @@ import com.framemark.native.product.ExportFormat
  * workflow stays in memory and the sample export reports that it cannot write.
  */
 interface WorkflowPlatform {
+    /** Match the export typeface during local free-canvas manipulation, when available. */
+    fun canvasTypeface(text: String, weight: Int): androidx.compose.ui.text.font.FontFamily? = null
+
     /** App-private directory for the preset document. */
     val dataDir: String
 

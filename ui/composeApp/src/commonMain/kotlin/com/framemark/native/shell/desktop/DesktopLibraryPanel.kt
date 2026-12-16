@@ -97,6 +97,7 @@ fun DesktopLibraryPanel(
     selectedCardId: String?,
     presets: List<ProjectPreset>,
     onOpenCard: (LibraryCard) -> Unit,
+    onNoBorder: (LibraryCard) -> Unit = onOpenCard,
     onHoverCard: (LibraryCard?) -> Unit,
     onApplyPreset: (String) -> Unit,
     onOpenPresetSheet: () -> Unit,
@@ -199,6 +200,9 @@ fun DesktopLibraryPanel(
                 onCollapse = onCollapse,
             )
             if (filters.tab == DesktopLibraryTab.Borders) {
+                Text("无边框 · 只加水印", style = FmType.labelMedium, color = FmPalette.primaryStrong,
+                    modifier = Modifier.fillMaxWidth().clickable { onNoBorder(com.framemark.native.library.CanvasMode) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp))
                 // 层级提示条：左边说清「边框套到哪张照片」，右边是 类别 › 厂商 › 系列
                 // 的当前位置。左栏原来只有一排页签和锚点，用户得自己拼出「我在哪」
                 // 和「选了会作用到谁」（InkFrame 复盘第 2、7 条）。

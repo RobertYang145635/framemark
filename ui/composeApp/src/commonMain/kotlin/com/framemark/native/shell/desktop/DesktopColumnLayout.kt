@@ -1,5 +1,7 @@
 package com.framemark.native.shell.desktop
 
+import com.framemark.native.shell.canvas.CanvasEditor
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -40,6 +42,7 @@ import com.framemark.native.inspector.WatermarkPane
 import com.framemark.native.inspector.WatermarkZones
 import com.framemark.native.inspector.resetInspectorPage
 import com.framemark.native.library.LibraryCard
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.FmLog
 import com.framemark.native.shell.DesktopColumns
 import com.framemark.native.shell.DesktopLayoutState
@@ -87,6 +90,7 @@ import kotlinx.coroutines.launch
 internal fun DesktopColumnLayout(
     modifier: Modifier,
     columns: DesktopColumns,
+    canvasEditing: CanvasEditor? = null,
     availableWidthDp: Float,
     layout: DesktopLayoutState,
     libraryContent: @Composable () -> Unit,
@@ -123,6 +127,15 @@ internal fun DesktopColumnLayout(
     onOpenBatch: () -> Unit,
 ) {
     val gap = FmDesktop.gap
+    canvasEditing?.message?.let { message ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { canvasEditing.message = null }, text = { Text(message) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { canvasEditing.message = null }) { Text("确定") } },
+        )
+    }
+    androidx.compose.runtime.LaunchedEffect(canvasEditing?.textId, columns.compact) {
+        if (columns.compact && canvasEditing?.textId != null) layout.narrowPane = STAGE_PANE
+    }
 
     /**
      * 右栏外框（第二阶段）：WP-C 的四页签模型 / 页签条 / 页内容。水印页接
@@ -153,11 +166,13 @@ internal fun DesktopColumnLayout(
                 else -> "示例图"
             },
             tags = listOfNotNull(selectedCard?.badge),
-            tabModel = tabModel,
+            tabModel = if (canvasEditing == null) tabModel else InspectorTabModel(CANVAS_ID, emptyList()),
             selectedPage = paramsPage,
             onSelectPage = onSelectPage,
-            totalModified = tabModel.totalModified,
-            pageModified = pageTab?.modified ?: 0,
+            totalModified = if (canvasEditing == null) tabModel.totalModified else projects.activeDesign?.let {
+                it.layers.size + (if (it.overlay != null) 1 else 0) + (if (it.params["frameMode"] in listOf("white", "glass")) 1 else 0)
+            } ?: 0,
+            pageModified = if (canvasEditing != null) 0 else pageTab?.modified ?: 0,
             onResetPage = {
                 if (paramsPage == InspectorPage.Watermark) {
                     projects.updateWatermark(
@@ -196,7 +211,13 @@ internal fun DesktopColumnLayout(
                             color = FmPalette.onSurfaceMuted,
                             modifier = Modifier.padding(vertical = FmSpacing.lg),
                         )
-                        panelModel == null || pageTab == null -> Column {
+                        canvasEditing != null -> androidx.compose.runtime.key(canvasEditing) {
+                            CanvasPanel(canvasEditing, projects) { if (columns.compact) layout.narrowPane = STAGE_PANE }
+                        }
+                        selectedCard.id == CANVAS_ID -> Text(
+                            "导入照片后即可编辑画布。", style = FmType.bodyMedium, color = FmPalette.onSurfaceMuted,
+                        )
+                        (panelModel == null || pageTab == null) && selectedCard.id != CANVAS_ID -> Column {
                             Text(
                                 text = if (inspectorState is InspectorLoadState.Failed) {
                                     "暂时无法加载可调参数。"
@@ -259,7 +280,7 @@ internal fun DesktopColumnLayout(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         else -> InspectorPageContent(
-                            tab = pageTab,
+                            tab = requireNotNull(pageTab),
                             session = session,
                             modifier = Modifier.fillMaxWidth(),
                             onTextSlotFocus = onTextSlotFocus,
@@ -303,7 +324,7 @@ internal fun DesktopColumnLayout(
                         onOpenBatch = onOpenBatch,
                         hoveredCard = hoveredCard, holdOriginal = holdOriginal,
                         onReuseDesign = onReuseDesign, onPickBorder = onPickBorder,
-                        inspectorPage = paramsPage,
+                        inspectorPage = paramsPage, canvasEditing = canvasEditing,
                     )
                 }
             }
@@ -347,7 +368,7 @@ internal fun DesktopColumnLayout(
                     holdOriginal = holdOriginal,
                     onReuseDesign = onReuseDesign,
                     onPickBorder = onPickBorder,
-                    inspectorPage = paramsPage,
+                    inspectorPage = paramsPage, canvasEditing = canvasEditing,
                 )
             }
 

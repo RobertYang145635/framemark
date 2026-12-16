@@ -160,12 +160,15 @@ class DesktopProjectControllerTest {
             // Apply-to-all copies A's watermark, then clearing only C keeps the rest.
             controller.applyWatermarkToAll()
             val shared = controller.watermark()!!
-            assertEquals(shared, controller.project.designs[photoB]!!.overlay)
+            // The signature, anchor and adjustments are shared. Each photograph owns its geometry.
+            assertEquals(4f / 3f, shared.photoAspect)
+            val portraitWatermark = shared.copy(photoAspect = 3f / 4f)
+            assertEquals(portraitWatermark, controller.project.designs[photoB]!!.overlay)
             controller.selectPhoto(photoC)
             controller.clearWatermark()
             assertNull(controller.activeDesign!!.overlay)
             assertEquals(shared, controller.project.designs[photoA]!!.overlay)
-            assertEquals(shared, controller.project.designs[photoB]!!.overlay)
+            assertEquals(portraitWatermark, controller.project.designs[photoB]!!.overlay)
 
             controller.setExportSettings(ExportSettings(format = ExportFormat.Png, longEdge = 2048))
             controller.selectPhoto(photoA)
@@ -187,6 +190,7 @@ class DesktopProjectControllerTest {
             assertEquals(2, restoredA.overlay!!.anchor)
             assertTrue(restoredA.overlay!!.asset.isIntact())
             assertEquals("card-1", restarted.project.designs[photoB]!!.cardId)
+            assertEquals(portraitWatermark, restarted.project.designs[photoB]!!.overlay)
             assertNull(restarted.project.designs[photoB]!!.params["theme"])
             assertEquals(ExportFormat.Png, restarted.exportSettingsForUi().format)
             assertEquals(2048, restarted.exportSettingsForUi().longEdge)

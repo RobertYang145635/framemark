@@ -1,5 +1,6 @@
 package com.framemark.native.shell.phone
 
+import com.framemark.native.product.CANVAS_ID
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -320,6 +321,7 @@ private fun PhoneParamRowView(
         PhoneRowKind.Slider -> if (page == InspectorPage.Watermark || row.control == null) {
             WatermarkSliderRow(
                 row = row,
+                freeCanvas = model.cardId == CANVAS_ID,
                 watermark = watermark,
                 photoAspect = photoAspect,
                 onWidth = onWatermarkWidth,
@@ -654,6 +656,7 @@ private const val WATERMARK_ROTATION_RANGE = 45f
 @Composable
 private fun WatermarkSliderRow(
     row: PhoneParamRow,
+    freeCanvas: Boolean,
     watermark: WatermarkSpec?,
     photoAspect: Float,
     onWidth: (Float) -> Unit,
@@ -664,6 +667,27 @@ private fun WatermarkSliderRow(
     val spec = watermark
     if (spec == null) {
         QuietNote("还没有图片水印。先在「图层」里添加一张透明 PNG。")
+        return
+    }
+    val canvasSlider = if (freeCanvas) LocalCanvasSlider.current else null
+    if (freeCanvas && (row.key == PhoneRowKeys.WATERMARK_MARGIN_X || row.key == PhoneRowKeys.WATERMARK_MARGIN_Y)) {
+        val horizontal = row.key == PhoneRowKeys.WATERMARK_MARGIN_X
+        val axis = canvasAxis(spec, horizontal)
+        PhoneSliderParamRow(
+            canvasSlider = canvasSlider,
+            label = if (horizontal) "水平位置" else "垂直位置",
+            value = axis.percent,
+            range = 0f..100f,
+            defaultValue = 50f,
+            step = 0.1f,
+            unit = "%",
+            decimals = 1,
+            enabled = axis.travel > .0001f,
+            onValueChange = { next ->
+                if (horizontal) onPosition(axis.offsetAt(next), spec.dy)
+                else onPosition(spec.dx, axis.offsetAt(next))
+            },
+        )
         return
     }
     val zone = WatermarkZones.zoneFor(spec.anchor)
@@ -683,8 +707,9 @@ private fun WatermarkSliderRow(
             onPosition = onPosition,
         )
         PhoneRowKeys.WATERMARK_WIDTH -> {
-            val cap = zone.widthCap
+            val cap = if (freeCanvas) WatermarkSpec.MAX_WIDTH else zone.widthCap
             PhoneSliderParamRow(
+                canvasSlider = canvasSlider,
                 label = "宽度",
                 value = spec.width.coerceIn(0.05f, cap) * 100f,
                 range = 5f..(cap * 100f),
@@ -696,6 +721,7 @@ private fun WatermarkSliderRow(
             )
         }
         PhoneRowKeys.WATERMARK_OPACITY -> PhoneSliderParamRow(
+            canvasSlider = canvasSlider,
             label = "不透明度",
             value = spec.opacity.coerceIn(0.1f, 1f) * 100f,
             range = 10f..100f,
@@ -706,6 +732,7 @@ private fun WatermarkSliderRow(
             onValueChange = { next -> onOpacity((next / 100f).coerceIn(0.1f, 1f)) },
         )
         PhoneRowKeys.WATERMARK_ROTATION -> PhoneSliderParamRow(
+            canvasSlider = canvasSlider,
             label = "旋转",
             value = spec.rotation.coerceIn(-WATERMARK_ROTATION_RANGE, WATERMARK_ROTATION_RANGE),
             range = -WATERMARK_ROTATION_RANGE..WATERMARK_ROTATION_RANGE,

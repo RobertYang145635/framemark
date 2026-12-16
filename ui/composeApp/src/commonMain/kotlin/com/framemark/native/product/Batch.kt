@@ -92,17 +92,26 @@ data class BatchJob(
     }
 }
 
+/** Missing fingerprints are not evidence that two files are the same photo. */
+internal fun BatchJob.resolvePhoto(photos: List<PhotoRef>, samePath: (String, String) -> Boolean): PhotoRef? {
+    val fingerprint = photoFingerprint?.takeIf { it.isNotBlank() }
+    val path = photoPath?.takeIf { it.isNotBlank() }
+    return photos.firstOrNull { path != null && samePath(it.path, path) &&
+        (fingerprint == null || it.fingerprint == null || it.fingerprint == fingerprint) }
+        ?: fingerprint?.let { hash -> photos.firstOrNull { it.fingerprint == hash } }
+}
+
 internal object BatchKeys {
     /**
      * Bumped whenever the covered inputs or the encoding change. Keys never
      * outlive a scheme change, so a stale queue cannot silently swallow a job
      * whose design gained a field that the old key did not look at.
      */
-    const val SCHEME = "batch-key/3"
+    const val SCHEME = "batch-key/4"
 
     /** Identity of everything a [PhotoDesign] renders, watermark included. */
     fun designKey(design: PhotoDesign): String = digest(
-        "batch-design/2",
+        "batch-design/3",
         listOf(
             "cardId" to design.cardId,
             "styleId" to design.styleId,
@@ -112,6 +121,7 @@ internal object BatchKeys {
             "logo" to design.logo,
             "params" to ProductJson.encodeValues(design.params),
             "text" to ProductJson.encodeValues(design.text),
+            "layers" to CanvasLayers.encodeJson(design.layers),
             "overlay" to design.overlay?.let(::overlayKey),
         ),
     )
@@ -148,6 +158,7 @@ internal object BatchKeys {
             append('|').append(settings.longEdge ?: "")
             append('|').append(settings.filenamePattern)
             append('|').append(settings.webpLossless)
+            append('|').append(settings.preserveHdr)
         }.encodeToByteArray(),
     )
 

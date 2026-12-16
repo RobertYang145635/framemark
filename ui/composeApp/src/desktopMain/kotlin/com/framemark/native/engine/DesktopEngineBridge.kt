@@ -1,5 +1,6 @@
 package com.framemark.native.engine
 
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.library.Json
 import com.framemark.native.library.jsonList
 import com.framemark.native.library.jsonMap
@@ -172,6 +173,7 @@ class DesktopEngineBridge(
          * exports and every evidence render keep the full-resolution path.
          */
         interactive: Boolean = false,
+        layers: List<com.framemark.native.product.CanvasLayer> = emptyList(),
     ): EngineRenderResult {
         require(mode == "preview" || mode == "export") { "mode must be preview|export, got $mode" }
         val card = catalog.card(cardId)
@@ -241,18 +243,20 @@ class DesktopEngineBridge(
                     args
                 }
                 "hand" -> {
-                    val cardsArg = prepareHandInputs(card, params, text, id, logo)
+                    val canvas = card.cardId == CANVAS_ID
+                    val input = if (canvas) writeCanvasDesign(params, layers, id)
+                        else prepareHandInputs(card, params, text, id, logo)
                     val args = mutableListOf(
                         e4handExe, "render",
                         "--card", card.engineId,
-                        "--cards", cardsArg,
+                        if (canvas) "--canvas-design" else "--cards", input,
                         "--hand", dataArg(layout.handDir ?: throw EngineConfigException("FM-E-RES-001", "缺少 data/hand")),
                         "--fonts", dataArg(layout.handFontsDir ?: throw EngineConfigException("FM-E-RES-001", "缺少 data/fonts")),
                         "--out", raw.path,
                         "--report", report.path,
                     )
                     layout.handExtraFontsDir?.let { args += listOf("--extra-fonts", dataArg(it)) }
-                    if (photoPath != null) args += listOf("--photo", photoAbs)
+                    if (canvas || photoPath != null) args += listOf("--photo", photoAbs)
                     // 原尺寸导出走**设计画布**，不再传 `--fit native`：预览画的就是
                     // 设计画布，固定比例模板会按自己的版式裁照片；只走 native 时同一张
                     // 卡预览裁、成片不裁，尺寸与构图都对不上（WP-Q2③）。`nativeFit`
@@ -658,6 +662,22 @@ class DesktopEngineBridge(
         val temp = File(work, "design-ir-$id.json")
         temp.writeText(BridgeJson.write(doc))
         return temp.path
+    }
+
+    /** Canvas designs carry all their own artwork. Do not copy a template or its sample metadata. */
+    private fun writeCanvasDesign(
+        params: Map<String, Any?>, layers: List<com.framemark.native.product.CanvasLayer>, id: String,
+    ): String {
+        val doc = buildString {
+            append("""{"design":{"templateId":"freeCanvas","ratio":"original","params":""")
+            append(BridgeJson.write(params))
+            append(""","layers":""")
+            append(com.framemark.native.product.CanvasLayers.encodeJson(layers))
+            append("}}")
+        }
+        val file = File(work, "design-$id.json")
+        file.writeText(doc)
+        return file.path
     }
 
     /**

@@ -24,6 +24,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +92,8 @@ import com.framemark.native.workflow.trackTextEditing
  * 所以面板从一行到下一行的节奏是统一的。
  */
 
+internal val LocalCanvasSlider = staticCompositionLocalOf<CanvasEditing?> { null }
+
 private val LabelLine = PHONE_PARAM_LABEL_LINE_DP.dp
 private val TrackLine = PHONE_PARAM_TRACK_LINE_DP.dp
 
@@ -115,6 +120,7 @@ fun PhoneSliderParamRow(
     /** 拖动气泡与无障碍读出来的文本。 */
     valueText: String = phoneParamNumberText(value, decimals, unit),
     onReset: (() -> Unit)? = null,
+    canvasSlider: CanvasEditing? = null,
 ) {
     val min = range.start
     val max = range.endInclusive
@@ -122,7 +128,14 @@ fun PhoneSliderParamRow(
     var editing by remember { mutableStateOf(false) }
     // 拖动气泡：显示值每帧跟手，写回按 100 ms 封顶并在松手时补一笔。一次 60–120 Hz
     // 的拖动因此从「每个样本一次 session.set + 一次引擎预览请求」变成最多 10 次/秒。
-    val commit = rememberDragCommit(clamped) { next -> onValueChange(next) }
+    val canvas = canvasSlider?.editor
+    val latestChange by rememberUpdatedState(onValueChange)
+    val commit = androidx.compose.runtime.key(canvas) {
+        rememberDragCommit(clamped) { next -> if (canvas == null) latestChange(next) }
+    }
+    if (canvas != null) DisposableEffect(canvas, commit) {
+        onDispose { if (commit.dragging) canvas.cancel() }
+    }
     val shown = if (commit.dragging) commit.live else clamped
     val shownText = if (commit.dragging) phoneParamNumberText(shown, decimals, unit) else valueText
     // 拖动气泡的外观（motion batch 2, 2026-11-14）：只动不透明度——气泡位置每帧由 `shown`
@@ -200,9 +213,14 @@ fun PhoneSliderParamRow(
                 value = shown,
                 label = label,
                 onValueChange = { next ->
-                    commit.sample(if (next.isFinite()) next.coerceIn(min, max) else min)
+                    val sample = if (next.isFinite()) next.coerceIn(min, max) else min
+                    commit.sample(sample)
+                    canvas?.sampleSignature { latestChange(sample) }
                 },
-                onValueChangeFinished = { commit.release() },
+                onValueChangeFinished = {
+                    commit.release()
+                    canvas?.finish()
+                },
                 valueRange = range,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = enabled,

@@ -82,9 +82,14 @@ object PhoneHomePolicy {
     fun recent(rowExists: Boolean): PhoneHomeDestination =
         if (rowExists) PhoneHomeDestination.Editor else PhoneHomeDestination.PickPhotos
 
-    /** Newest first, capped at [limit]; the project list is append-ordered. */
-    fun recentEdits(all: List<PhoneRecentEdit>, limit: Int = RECENT_LIMIT): List<PhoneRecentEdit> =
-        all.reversed().take(limit.coerceAtLeast(0))
+    /** Continue the active photo if visible, then show the newest imports. */
+    fun recentEdits(
+        all: List<PhoneRecentEdit>, limit: Int = RECENT_LIMIT, activePhotoId: String? = null,
+    ): List<PhoneRecentEdit> {
+        val latest = all.firstOrNull { it.photoId == activePhotoId }
+        val rest = all.asReversed().filterNot { it.photoId == activePhotoId }
+        return (listOfNotNull(latest) + rest).take(limit.coerceAtLeast(0))
+    }
 
     /** What the caller says when an entry needs a photo first. */
     const val PICK_PHOTOS_FIRST_HINT: String = "先选择照片，再使用这一项。"

@@ -303,7 +303,7 @@ fun PhonePresetSheet(
                     val saved = store.savePreset(draftName)
                     if (saved != null) {
                         draftName = "我的预设 ${store.presets.size + 1}"
-                        saveNotice = PhonePresetEntryPolicy.savedMessage(saved.name, saved.embeddedWatermarkBytes)
+                        saveNotice = PhonePresetEntryPolicy.savedMessage(saved.name, saved.embeddedWatermarkBytes, saved.design.layers.size)
                         FmLog.info("FM_PRESET_SAVED") { "id=${saved.id} wm=${saved.overlay?.asset?.sha256?.take(12) ?: "none"} bytes=${saved.embeddedWatermarkBytes}" }
                     } else {
                         saveNotice = null
@@ -398,7 +398,7 @@ fun PhonePresetSheet(
                         Column {
                             Text(preset.name, style = FmType.bodyLarge, color = FmPalette.onSurface)
                             Text(
-                                text = preset.design.cardId + if (preset.overlay != null) " · 含水印" else " · 无水印",
+                                text = preset.design.cardId + if (preset.overlay != null || preset.design.layers.isNotEmpty()) " · 含水印" else " · 无水印",
                                 style = FmType.labelSmall,
                                 color = FmPalette.onSurfaceMuted,
                             )

@@ -19,6 +19,8 @@ mod fonts;
 mod hand;
 #[path = "../../../engine/e4-hand/src/jsval.rs"]
 mod jsval;
+#[path = "../../../engine/e4-hand/src/layers.rs"]
+mod layers;
 #[path = "../../../engine/e4-hand/src/lines.rs"]
 mod lines;
 #[path = "../../../engine/e4-hand/src/report.rs"]

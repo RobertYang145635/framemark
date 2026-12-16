@@ -70,6 +70,7 @@ interface ProjectHolder {
     fun selectPhoto(id: String)
     fun removePhoto(id: String)
     fun applyCard(cardId: String, styleId: String?)
+    fun restoreCard(cardId: String, styleId: String?) = applyCard(cardId, styleId)
 
     /**
      * Copies another photo's design — border (`cardId`, `styleId`) plus its
@@ -205,6 +206,14 @@ interface ProjectHolder {
     fun startBatch()
     fun cancelBatch()
     fun retryBatch(id: String)
+    fun clearSettledBatch() {
+        if (!batchRunning) batchJobs.filter { it.status in setOf(
+            com.framemark.native.product.BatchJobStatus.Done, com.framemark.native.product.BatchJobStatus.Failed,
+            com.framemark.native.product.BatchJobStatus.Cancelled,
+        ) }.forEach { removeBatchJob(it.id) }
+    }
+    fun setCanvasDesign(photoId: String, design: PhotoDesign) {}
+    fun hideBatchPhoto(id: String?) {}
     fun removeBatchJob(id: String)
 
     /** Reveals an exported file in the system file manager; null when it worked. */

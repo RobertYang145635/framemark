@@ -226,6 +226,8 @@ internal fun PhoneHomeTile(
 internal fun PhoneHomeRecentCard(
     entries: List<PhoneRecentEdit>,
     onOpen: (PhoneRecentEdit) -> Unit,
+    onRemove: (PhoneRecentEdit) -> Unit = {},
+    onClear: () -> Unit = {},
     onOpenAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -248,6 +250,8 @@ internal fun PhoneHomeRecentCard(
                 color = FmPalette.onSurface,
             )
             Spacer(Modifier.weight(1f))
+            Text("清空记录", style = TextStyle12, color = FmPalette.onSurfaceMuted,
+                modifier = Modifier.clickable(onClick = onClear).padding(10.dp))
             // 文案写明「继续最近编辑」：这个链接只打开最近一张，不做全量列表。
             // 命中区撑到 44 dp，文字本身不用变大。
             Box(
@@ -274,13 +278,13 @@ internal fun PhoneHomeRecentCard(
                         .background(FmPalette.outline),
                 )
             }
-            PhoneHomeRecentRow(entry = entry, onClick = { onOpen(entry) })
+            PhoneHomeRecentRow(entry, { onOpen(entry) }, { onRemove(entry) })
         }
     }
 }
 
 @Composable
-private fun PhoneHomeRecentRow(entry: PhoneRecentEdit, onClick: () -> Unit) {
+private fun PhoneHomeRecentRow(entry: PhoneRecentEdit, onClick: () -> Unit, onRemove: () -> Unit) {
     val meta = PhoneHomeText.recentPosition(entry)
     Row(
         modifier = Modifier
@@ -323,6 +327,8 @@ private fun PhoneHomeRecentRow(entry: PhoneRecentEdit, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Text("移除", style = TextStyle12, color = FmPalette.primaryStrong,
+            modifier = Modifier.clickable(onClick = onRemove).padding(10.dp))
         if (meta.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))
             Text(

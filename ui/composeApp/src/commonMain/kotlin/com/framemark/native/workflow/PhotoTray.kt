@@ -175,15 +175,19 @@ fun PhotoThumbnail(
     /** 缩略图占位底；按住看原图时传 false，让信箱留白露出舞台底色而不是白底。 */
     showBackdrop: Boolean = true,
 ) {
-    val key = "$path@$maxEdge"
-    val bitmap by produceState(initialValue = PhotoThumbCache.get(key), key) {
-        if (value == null && path != null) {
-            value = runCatching {
-                withContext(Dispatchers.Default) {
-                    val bytes = WorkflowEnv.platform?.thumbnail(path, maxEdge) ?: return@withContext null
-                    LibraryPreviewLoader.decode(bytes)
-                }
-            }.getOrNull()?.also { PhotoThumbCache.put(key, it) }
+    val cacheKey = "$path@$maxEdge"
+    // produceState restarts the producer on a key change, but keeps its value.
+    // A reused row must never show the previous photo, even while decoding.
+    val bitmap by androidx.compose.runtime.key(cacheKey) {
+        produceState(initialValue = PhotoThumbCache.get(cacheKey), cacheKey) {
+            if (value == null && path != null) {
+                value = runCatching {
+                    withContext(Dispatchers.Default) {
+                        val bytes = WorkflowEnv.platform?.thumbnail(path, maxEdge) ?: return@withContext null
+                        LibraryPreviewLoader.decode(bytes)
+                    }
+                }.getOrNull()?.also { PhotoThumbCache.put(cacheKey, it) }
+            }
         }
     }
 

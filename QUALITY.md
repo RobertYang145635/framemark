@@ -1,6 +1,6 @@
 # FrameMark 质量与发布门槛
 
-更新：2026-10-25（W0b 文档收口）
+> 以下为 2026-10-25 的历史验收记录，所列卡片数量、Web 命令及测试结果只适用于当时版本。原生版本构建与验证入口见 [README](README.md) 和 [原生构建文档](scripts/native/README.md)。当前模板清单以 engine/data/taxonomy.json 和 bridge/desktop/cards-175.json 的实际 ID 集合为准。
 
 > 本页只定义**保真度口径、禁止项与发布门槛**。当前通过项、计数、平台状态与交付哈希见 [PROJECT-BASELINE.md](PROJECT-BASELINE.md) §3–§4；需求分层见 [REQUIREMENTS.md](REQUIREMENTS.md)。
 

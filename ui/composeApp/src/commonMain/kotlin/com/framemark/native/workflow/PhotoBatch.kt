@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,6 +89,7 @@ data class BatchCandidate(
     val settings: ExportSettings,
     val nameIndex: Int = 1,
     val outputDirectory: String? = null,
+    val capturedAt: String? = null,
 )
 
 /**
@@ -283,12 +286,17 @@ class PhonePhotoBatchQueue(
                 photoPath = path,
                 photoFingerprint = candidate.photoFingerprint,
                 displayName = candidate.displayName,
+                capturedAt = candidate.capturedAt,
                 design = candidate.design,
                 exportSettings = candidate.settings,
                 now = now,
                 nameIndex = candidate.nameIndex,
                 outputDirectory = outputDirectory,
             )
+            if (platform != null) next = BatchQueue(next.jobs.filterNot { old ->
+                old.status == BatchJobStatus.Done && old.outputDirectory == job.outputDirectory &&
+                    old.idempotencyKey == job.idempotencyKey && old.outputPath?.let(platform::exists) != true
+            })
             when (val outcome = next.submit(job)) {
                 is SubmitOutcome.Added -> {
                     next = outcome.queue
@@ -449,12 +457,22 @@ class PhonePhotoBatchQueue(
         start()
     }
 
+    private fun changeHistory(keep: (BatchJob) -> Boolean) = synchronized(queueLock) {
+        val original = queue
+        queue = BatchQueue(original.jobs.filter(keep))
+        if (!persist()) queue = original
+    }
+
     fun clearSettled() {
-        updateQueue { current -> BatchQueue(current.jobs.filterNot { it.status == BatchJobStatus.Done }) }
+        if (running) return
+        changeHistory { it.status == BatchJobStatus.Queued || it.status == BatchJobStatus.Running }
+        lastSubmit = null
     }
 
     fun removeJob(jobId: String) {
-        updateQueue { current -> BatchQueue(current.jobs.filterNot { it.id == jobId }) }
+        if (running) return
+        changeHistory { it.id != jobId || it.status == BatchJobStatus.Running }
+        lastSubmit = null
     }
 
     /**
@@ -497,6 +515,7 @@ class PhonePhotoBatchQueue(
                 photoPath = path,
                 nameIndex = job.nameIndex ?: throw EngineFailure("FM-E-BATCH-001", "队列缺少稳定文件序号"),
                 photoDisplayName = job.displayName,
+                capturedAt = job.capturedAt,
                 outputDirectory = job.outputDirectory,
                 onOutputPrepared = { preparedPath, size, sha ->
                     persistPreparedOutput(job.id, preparedPath, size, sha, job.outputReceiptKey)
@@ -641,15 +660,17 @@ fun PhotoBatchScreen(
     queue: PhonePhotoBatchQueue,
     settings: ExportSettings,
     onClose: () -> Unit,
+    onAddPhotos: () -> Unit = {},
 ) {
     val rows = queue.rows()
+    val canStart = !queue.running && queue.runnableCount > 0
 
     Column(modifier = Modifier.fillMaxSize().padding(FmSpacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("批量导出 · 按照片", style = FmType.titleMedium, color = FmPalette.onSurface)
                 Text(
-                    text = "每张照片用自己的边框、文字与水印；任务写进队列文件，中断后可继续。",
+                    text = "每张照片保留各自的设计。移除任务不会删除原图或已导出的照片。",
                     style = FmType.labelSmall,
                     color = FmPalette.onSurfaceMuted,
                 )
@@ -681,13 +702,16 @@ fun PhotoBatchScreen(
             Text(
                 text = if (queue.running) "导出中…" else "开始导出",
                 style = FmType.labelMedium,
-                color = if (queue.running) FmPalette.onSurfaceMuted else FmPalette.onPrimary,
+                color = if (canStart) FmPalette.onPrimary else FmPalette.onSurfaceMuted,
                 modifier = Modifier
                     .clip(RoundedCornerShape(FmRadii.pill))
-                    .background(if (queue.running) FmPalette.surfaceMuted else FmPalette.primary)
-                    .clickable(enabled = !queue.running && queue.runnableCount > 0) { queue.start() }
+                    .background(if (canStart) FmPalette.primary else FmPalette.surfaceMuted)
+                    .clickable(enabled = canStart) { queue.start() }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
+        }
+        if (!queue.running && queue.doneCount + queue.failedCount + queue.cancelledCount > 0) {
+            GhostButton("清除已结束记录（保留文件）", { queue.clearSettled() }, enabled = true)
         }
         queue.lastSubmit?.let { report ->
             submitFeedbackLines(
@@ -715,7 +739,8 @@ fun PhotoBatchScreen(
         }
         Spacer(Modifier.height(FmSpacing.sm))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GhostButton("完成当前后暂停", { queue.pause() }, enabled = queue.running)
+            if (queue.running) GhostButton("完成当前后暂停", { queue.pause() }, enabled = true)
+            else GhostButton("加入项目照片", onAddPhotos, enabled = true)
             GhostButton("取消待导出", { queue.cancelPending() }, enabled = queue.pendingCount > 0)
         }
         Spacer(Modifier.height(FmSpacing.sm))
@@ -723,6 +748,13 @@ fun PhotoBatchScreen(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (rows.isEmpty()) item {
+                Text(
+                    "点「加入项目照片」，可以逐张移除后再导出。",
+                    style = FmType.bodyMedium, color = FmPalette.onSurfaceMuted,
+                    modifier = Modifier.padding(vertical = FmSpacing.md),
+                )
+            }
             items(rows, key = { it.jobId }) { row ->
                 Row(
                     modifier = Modifier
@@ -745,7 +777,7 @@ fun PhotoBatchScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(row.photoName, style = FmType.bodyMedium, color = FmPalette.onSurface)
                         Text(
-                            text = row.cardName + if (row.overlay != null) " · 有水印" else " · 无水印",
+                            text = row.cardName + if (row.overlay != null || row.design.layers.isNotEmpty()) " · 有水印" else " · 无水印",
                             style = FmType.labelSmall,
                             color = FmPalette.onSurfaceMuted,
                         )
@@ -761,9 +793,10 @@ fun PhotoBatchScreen(
                         }
                     }
                     Spacer(Modifier.width(FmSpacing.sm))
-                    Column(horizontalAlignment = Alignment.End) {
+                    Column(Modifier.widthIn(max = 112.dp), horizontalAlignment = Alignment.End) {
                         Text(
                             text = row.outputName ?: row.status,
+                            overflow = TextOverflow.Ellipsis,
                             style = FmType.labelSmall,
                             color = if (row.status == "失败") FmPalette.onSurfaceSecondary else FmPalette.onSurfaceMuted,
                             maxLines = 2,
@@ -779,7 +812,8 @@ fun PhotoBatchScreen(
                                     .clickable { queue.retry(row.jobId) }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
-                        } else if (row.status == "需重建") {
+                        }
+                        if (!queue.running) {
                             Text(
                                 text = "移除",
                                 style = FmType.labelMedium,
@@ -788,7 +822,7 @@ fun PhotoBatchScreen(
                                     .clip(RoundedCornerShape(FmRadii.pill))
                                     .background(FmPalette.surfaceMuted)
                                     .clickable { queue.removeJob(row.jobId) }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
                             )
                         }
                     }

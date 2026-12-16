@@ -108,6 +108,7 @@ internal fun ColumnScope.PhoneSheetHost(
      * （和品牌选择器同一层），底板只负责把请求递上去。
      */
     onOpenBorderLibrary: () -> Unit = {},
+    onNoBorder: () -> Unit = {},
     /**
      * 「把当前设计用到全部 N 张」：边框页面板当前边框那一行右侧的入口（UX 审查
      * P1-3）。和导出表单里那一枚是**同一个动作**；null / 只有一张照片时不画。
@@ -213,6 +214,7 @@ internal fun ColumnScope.PhoneSheetHost(
                                                     anchor = WatermarkZones.DEFAULT_ANCHOR,
                                                     width = WatermarkZones.DEFAULT_WIDTH,
                                                     opacity = WatermarkZones.DEFAULT_OPACITY,
+                                                    rotation = 0f,
                                                     dx = 0f,
                                                     dy = 0f,
                                                 ),
@@ -261,6 +263,7 @@ internal fun ColumnScope.PhoneSheetHost(
                                     card = card,
                                     onRetry = onRetryLibrary,
                                     onOpenLibrary = onOpenBorderLibrary,
+                                    onNoBorder = onNoBorder,
                                     // 当前边框那一行右侧的「用到全部 N 张」：与导出表单
                                     // 里那一枚同一个动作（UX 审查 P1-3）。
                                     onApplyToAll = onApplyToAll,

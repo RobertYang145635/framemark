@@ -37,7 +37,8 @@ internal object InstallRoot {
             .split(File.pathSeparatorChar)
             .map(::File)
             .filter { it.name.endsWith(".jar") && it.parentFile?.name == "app" }
-            .forEach { out += it.parentFile.parentFile }
+            .mapNotNull { it.absoluteFile.parentFile?.parentFile }
+            .forEach { out += it }
 
         // The code source itself, for a launcher we could not identify.
         runCatching {

@@ -55,10 +55,16 @@ fun Modifier.phoneStageGestures(
     onTransform: (centroid: Offset, pan: Offset, zoom: Float) -> Unit,
 ): Modifier = this.pointerInput(Unit) {
     awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
+        val down = awaitFirstDown(requireUnconsumed = false)
+        var moving = false
         do {
             val event = awaitPointerEvent()
-            if (event.changes.none { it.pressed }) break
+            if (event.changes.none { it.pressed } || event.changes.any { it.isConsumed }) break
+            // Give a child watermark the whole touch slop interval to claim its drag.
+            if (!moving && event.changes.count { it.pressed } == 1 &&
+                (event.changes.first().position - down.position).getDistance() <= viewConfiguration.touchSlop
+            ) continue
+            moving = true
             val zoomChange = event.calculateZoom()
             val panChange = event.calculatePan()
             if (panChange != Offset.Zero || zoomChange != 1f) {

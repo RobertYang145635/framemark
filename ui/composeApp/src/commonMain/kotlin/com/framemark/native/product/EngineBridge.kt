@@ -22,7 +22,7 @@ fun PhotoDesign.toDesignSnapshot(): DesignSnapshot {
     val textOut = LinkedHashMap<String, Any?>(text)
     fontScale?.let { textOut["fontScale"] = it }
     val brand = logo?.takeIf { it.isNotBlank() && it != "auto" }
-    return DesignSnapshot(cardId, styleId, paramsOut, textOut, brand)
+    return DesignSnapshot(cardId, styleId, paramsOut, textOut, brand, layers)
 }
 
 /**

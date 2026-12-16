@@ -61,9 +61,13 @@ import com.framemark.native.library.LibraryCard
 import com.framemark.native.library.LibraryDataSource
 import com.framemark.native.library.LibraryIndex
 import com.framemark.native.library.LibraryLoadState
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.toDesignSnapshot
 import com.framemark.native.shell.AboutPolicy
 import com.framemark.native.shell.AboutSubPage
+import com.framemark.native.shell.phone.phoneCanvasEditing
+import com.framemark.native.shell.phone.LocalCanvasSlider
+import com.framemark.native.shell.phone.PhoneCanvasDialogs
 import com.framemark.native.shell.phone.PhoneAboutPage
 import com.framemark.native.shell.phone.PhoneExportSheet
 import com.framemark.native.shell.phone.PhoneHomeDestination
@@ -73,6 +77,7 @@ import com.framemark.native.shell.phone.PhonePagePolicy
 import com.framemark.native.shell.phone.PhonePrivacyPage
 import com.framemark.native.shell.phone.PhoneRecentEdit
 import com.framemark.native.shell.phone.PhoneSettingsPage
+import kotlinx.coroutines.launch
 import com.framemark.native.theme.FmPalette
 import com.framemark.native.theme.FmRadii
 import com.framemark.native.theme.FmSpacing
@@ -170,6 +175,16 @@ fun PhoneShell() {
     var removedPhoto by remember { mutableStateOf<RemovedPhoto?>(null) }
     // A watermark picked before any border exists yet; applied once the card does.
     var pendingWatermark by remember { mutableStateOf<String?>(null) }
+    // Remember which photo opened the picker until its async result arrives.
+    var canvasImageTarget by remember { mutableStateOf<String?>(null) }
+    val canvasEditing = phoneCanvasEditing(store) {
+        canvasImageTarget = store.activePhotoId
+        WorkflowEnv.watermarkPicker?.invoke()
+    }
+    val canvas = canvasEditing?.editor
+    fun undoEdit() = canvas?.undo() == true || session.undo()
+    fun redoEdit() = canvas?.redo() == true || session.redo()
+    val shellScope = androidx.compose.runtime.rememberCoroutineScope()
     var pairDemoSeeded by remember { mutableStateOf(false) }
     val batch = remember(store, LaunchOptions.openBatch) {
         createPhoneBatchDemoRunner(LaunchOptions.openBatch) {
@@ -232,7 +247,7 @@ fun PhoneShell() {
     // Until the user acts, show Home regardless of pages restored by background
     // effects (the startup photo sync also bumps PhotoSelection.version).
 
-    val libraryCards = (libraryState as? LibraryLoadState.Ready)?.snapshot?.cards.orEmpty()
+    val libraryCards = (libraryState as? LibraryLoadState.Ready)?.snapshot?.projectCards.orEmpty()
 
     fun cardOf(id: String?): LibraryCard? = libraryCards.firstOrNull { it.id == id }
 
@@ -258,7 +273,10 @@ fun PhoneShell() {
                 heightPx = photo.heightPx,
             )
         }
-        PhoneHomePolicy.recentEdits(rows)
+        PhoneHomePolicy.recentEdits(
+            rows.filterNot { it.photoId in store.project.hiddenRecentIds },
+            activePhotoId = store.activePhotoId,
+        )
     }
 
     val currentCards by rememberUpdatedState(libraryCards)
@@ -338,6 +356,7 @@ fun PhoneShell() {
             photoPath = entry.photo.path.takeIf { it.isNotBlank() },
             photoFingerprint = entry.photo.fingerprint,
             displayName = entry.photo.displayName,
+            capturedAt = entry.photo.capturedAt,
             design = design,
             card = cardOf(design.cardId),
             settings = store.project.exportSettings.copy(
@@ -429,6 +448,26 @@ fun PhoneShell() {
         if (WatermarkSelection.version == 0) return@LaunchedEffect
         val path = WatermarkSelection.path ?: return@LaunchedEffect
         val photoId = store.activePhotoId ?: return@LaunchedEffect
+        // 自由画布：选中的图片作为图层内嵌进设计（不是旧的单层水印）。
+        val canvasTarget = canvasImageTarget
+        canvasImageTarget = null
+        if (canvasTarget != null) {
+            if (photoId != canvasTarget || store.activeDesign?.cardId != CANVAS_ID) return@LaunchedEffect
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.framemark.native.product.readFileBytesBounded(path, 4 * 1024 * 1024) }.getOrNull()
+            }
+            if (store.activePhotoId != photoId || store.activeDesign?.cardId != CANVAS_ID) return@LaunchedEffect
+            if (bytes == null || bytes.size > 4 * 1024 * 1024) {
+                watermarkError = "图片太大（上限 4 MB）"
+                return@LaunchedEffect
+            }
+            val aspect = WatermarkSelection.aspect.takeIf { it > 0.01f } ?: 1f
+            val editor = canvas ?: return@LaunchedEffect
+            editor.addImage("data:image/png;base64," + com.framemark.native.product.Base64Codec.encode(bytes), aspect)
+            pendingWatermark = null
+            FmLog.info("CANVAS_IMAGE_ADDED") { "photo=$photoId bytes=${bytes.size} aspect=$aspect" }
+            return@LaunchedEffect
+        }
         val error = store.importWatermark(
             photoId = photoId,
             path = path,
@@ -556,7 +595,7 @@ fun PhoneShell() {
     LaunchedEffect(libraryState, store.activePhotoId, store.photos) {
         if (tray.isEmpty) return@LaunchedEffect
         val ready = libraryState as? LibraryLoadState.Ready ?: return@LaunchedEffect
-        val cards = ready.snapshot.cards
+        val cards = ready.snapshot.projectCards
         val activeDesign = store.activeDesign
         val designCard = activeDesign?.cardId
         // Resolve against THIS snapshot, not the composition-closed `cardOf`: the effect
@@ -791,6 +830,9 @@ fun PhoneShell() {
             } else {
                 val restored = undoCardTarget.resolve(cardId)
                 if (restored != null) {
+                    if (restored.id == CANVAS_ID && store.activeDesign?.cardId != CANVAS_ID) {
+                        store.applyCard(restored.id, restored.systemStyle, restoreCanvasFrame = true)
+                    }
                     selectedCard = restored
                     FmLog.info("FM_CARD_RESTORE") { "card=${restored.id} via=undo" }
                 } else {
@@ -865,7 +907,7 @@ fun PhoneShell() {
         val id = LaunchOptions.openCardId ?: return@LaunchedEffect
         val ready = libraryState as? LibraryLoadState.Ready ?: return@LaunchedEffect
         if (autoOpened) return@LaunchedEffect
-        val card = ready.snapshot.cards.firstOrNull { it.id == id }
+        val card = ready.snapshot.projectCards.firstOrNull { it.id == id }
         if (card != null) {
             // 证据钩子同样不注入样张（P0-1）：拿不到用户的照片就只是把边框选上，
             // 工程文档里一个 `photo:sample` 都不留。
@@ -1001,12 +1043,18 @@ fun PhoneShell() {
             requestPhotoFirst()
             return
         }
+        if (card.id == CANVAS_ID && selectedCard?.id == card.id) {
+            canvas?.setFrame("none")
+        }
         selectedCard = card
         tool = EditorTool.Border
         FmLog.info("FM_OPEN_CARD") { "${card.id} name=${card.name} inPanel=true" }
     }
 
-    CompositionLocalProvider(LocalTextEditFocus provides textEditFocus) {
+    CompositionLocalProvider(
+        LocalTextEditFocus provides textEditFocus,
+        LocalCanvasSlider provides canvasEditing,
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1025,12 +1073,12 @@ fun PhoneShell() {
                 }
                 when (event.key) {
                     Key.Z -> {
-                        val handled = if (event.isShiftPressed) session.redo() else session.undo()
+                        val handled = if (event.isShiftPressed) redoEdit() else undoEdit()
                         if (handled) FmLog.info("FM_SHORTCUT") { "${if (event.isShiftPressed) "redo" else "undo"}" }
                         handled
                     }
                     Key.Y -> {
-                        val handled = session.redo()
+                        val handled = redoEdit()
                         if (handled) FmLog.info("FM_SHORTCUT") { "redo" }
                         handled
                     }
@@ -1038,9 +1086,13 @@ fun PhoneShell() {
                 }
             },
     ) {
+        if (page == PhonePage.Editor && canvasEditing != null) {
+            PhoneCanvasDialogs(canvasEditing)
+        }
         when (page) {
             PhonePage.Home -> PhoneHomeScreen(
                 recent = recentEdits,
+                projectCount = store.photos.size,
                 presetCount = store.presets.size,
                 onPickPhoto = {
                     if (phoneGallerySupported()) {
@@ -1056,7 +1108,7 @@ fun PhoneShell() {
                 onBatch = {
                     val destination = PhoneHomePolicy.batch(store.photos.size)
                     when (destination) {
-                        PhoneHomeDestination.BatchExport -> openPhotoBatch()
+                        PhoneHomeDestination.BatchExport -> photoBatchOpen = true
                         PhoneHomeDestination.PickPhotos ->
                             WorkflowEnv.multiPhotoPicker?.invoke()
                                 ?: WorkflowEnv.photoPicker?.invoke()
@@ -1070,6 +1122,8 @@ fun PhoneShell() {
                         else -> watermarkError = PhoneHomePolicy.PICK_PHOTOS_FIRST_HINT
                     }
                 },
+                onRemoveRecent = { store.hideRecent(setOf(it.photoId)) },
+                onClearRecent = { store.hideRecent(store.photos.map { it.id }.toSet()) },
                 onOpenRecent = { edit ->
                     val exists = store.photos.any { it.id == edit.photoId }
                     if (exists) {
@@ -1082,10 +1136,10 @@ fun PhoneShell() {
                 // 演示稿的「全部」只是个演示链接；手机上全部照片就在编辑页的胶片条里，
                 // 所以这里选中最上面那张并进编辑页，不做成一枚死按钮。
                 onOpenAll = {
-                    val newest = recentEdits.firstOrNull()
-                    val exists = newest != null && store.photos.any { it.id == newest.photoId }
+                    val target = recentEdits.firstOrNull()?.photoId ?: store.activePhotoId ?: store.photos.firstOrNull()?.id
+                    val exists = target != null && store.photos.any { it.id == target }
                     if (exists) {
-                        store.select(newest!!.photoId)
+                        store.select(target)
                         syncTray()
                     }
                     page = PhonePagePolicy.afterOpenRecent(exists)
@@ -1137,6 +1191,7 @@ fun PhoneShell() {
             )
 
             PhonePage.Editor -> PhoneEditorScreen(
+                canvasEditing = canvasEditing,
                 card = selectedCard,
                 model = panelModel,
                 activeDesign = store.activePhotoId
@@ -1148,7 +1203,10 @@ fun PhoneShell() {
                 session = session,
                 tray = tray,
                 tool = tool,
-                onToolChange = { tool = it },
+                onToolChange = {
+                    if (it == EditorTool.Watermark) canvas?.select(null)
+                    tool = it
+                },
                 onPickPhoto = { WorkflowEnv.photoPicker?.invoke() },
                 onSelectPhoto = ::selectPhoto,
                 onRemovePhoto = ::removePhoto,
@@ -1160,18 +1218,18 @@ fun PhoneShell() {
                 onRetryLibrary = { libraryReload++ },
                 onOpenPresets = { presetSheetOpen = true },
                 onOpenExport = ::openExport,
-                onUndo = { session.undo() },
-                onRedo = { session.redo() },
+                onUndo = { undoEdit() },
+                onRedo = { redoEdit() },
                 onRetryInspector = { inspectorReload++ },
                 onQuickSavePreset = quickSavePreset,
                 watermark = activeUiWatermark(),
                 onWatermarkChange = { spec ->
                     val id = store.activePhotoId ?: return@PhoneEditorScreen
                     val next = store.projectWatermark(store.overlayOf(id), spec)
-                    store.setOverlay(id, next)
+                    if (canvas != null) canvas.changeSignature(next) else store.setOverlay(id, next)
                     if (spec == null) FmLog.info("FM_WM_CLEARED") { "photo=$id" }
                 },
-                onPickWatermark = { WorkflowEnv.watermarkPicker?.invoke() },
+                onPickWatermark = { canvasImageTarget = null; WorkflowEnv.watermarkPicker?.invoke() },
                 onCropChange = { crop ->
                     // Same design write path as every other edit: PhotoDesign.params
                     // → commit → autosave, so the batch queue reads the same value.
@@ -1207,6 +1265,9 @@ fun PhoneShell() {
             )
         }
 
+        canvas?.message?.let { message ->
+            PhoneNotice(text = message, onClose = { canvas.message = null })
+        }
         watermarkError?.let { message ->
             // Store errors carry an `FM-E-…` code; the pill shows the sentence only.
             NoticeText.human(message)?.let { text ->
@@ -1218,6 +1279,7 @@ fun PhoneShell() {
             PhoneOverlay(onDismiss = { photoBatchOpen = false }) {
                 PhotoBatchScreen(
                     queue = batchQueue,
+                    onAddPhotos = { openPhotoBatch() },
                     settings = session.export,
                     onClose = { photoBatchOpen = false },
                 )

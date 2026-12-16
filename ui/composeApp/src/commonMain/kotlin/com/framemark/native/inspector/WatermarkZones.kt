@@ -263,13 +263,14 @@ internal object WatermarkZones {
      * Changed-item count for the 水印 tab badge: anchor, width, opacity and each
      * movable offset against the model defaults.
      */
-    fun modifiedCount(spec: WatermarkSpec?): Int {
+    fun modifiedCount(spec: WatermarkSpec?, freeCanvas: Boolean = false): Int {
         if (spec == null) return 0
         var n = 0
         if (spec.anchor != DEFAULT_ANCHOR) n++
         if (abs(spec.width - DEFAULT_WIDTH) > 1e-4f) n++
         if (abs(spec.opacity - DEFAULT_OPACITY) > 1e-4f) n++
-        val (dx, dy) = normalizedOffsets(spec)
+        if (abs(spec.rotation) > 1e-4f) n++
+        val (dx, dy) = if (freeCanvas) spec.dx to spec.dy else normalizedOffsets(spec)
         if (abs(dx) > 1e-4f) n++
         if (abs(dy) > 1e-4f) n++
         return n

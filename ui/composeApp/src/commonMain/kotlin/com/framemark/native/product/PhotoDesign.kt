@@ -19,6 +19,8 @@ data class PhotoDesign(
     val params: Map<String, Any?> = emptyMap(),
     val text: Map<String, Any?> = emptyMap(),
     val overlay: ProjectWatermarkSpec? = null,
+    /** 自由画布的图层，普通边框不使用。 */
+    val layers: List<CanvasLayer> = emptyList(),
     /**
      * True while this design still renders the card's shipped defaults. The flag
      * is derived on load (`params`/`text`/`theme`/`fontScale`/`logo` empty) so a
@@ -27,7 +29,7 @@ data class PhotoDesign(
     val baseDesign: Boolean = false,
 ) {
     val isUntouched: Boolean
-        get() = params.isEmpty() && text.isEmpty() &&
+        get() = params.isEmpty() && text.isEmpty() && layers.isEmpty() &&
             theme == null && fontScale == null && logo == null
 
     fun withParam(key: String, value: Any?): PhotoDesign =
@@ -50,6 +52,10 @@ data class PhotoDesign(
 
     fun withOverlay(spec: ProjectWatermarkSpec?): PhotoDesign = copy(overlay = spec)
 
+    /** 自由画布图层栈，拖动结束后一次提交。 */
+    fun withLayers(next: List<CanvasLayer>): PhotoDesign =
+        copy(layers = next, baseDesign = false)
+
     /**
      * Drops the watermark (and keeps the "default" flag honest). Used when a design
      * is handed to another photo: a signature only spreads through an explicit
@@ -71,6 +77,7 @@ data class PhotoDesign(
             copy(
                 params = emptyMap(),
                 text = emptyMap(),
+                layers = emptyList(),
                 theme = null,
                 fontScale = null,
                 logo = null,

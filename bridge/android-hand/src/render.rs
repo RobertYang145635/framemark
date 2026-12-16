@@ -478,13 +478,8 @@ fn render_card_body(
     preview_source_edge: i32,
 ) -> Result<CardRenderProduct, String> {
     let started = Instant::now();
-    let cards = hand::load_cards(Path::new(cards_path))?;
-    let card: &Card = cards
-        .cards
-        .iter()
-        .find(|c| c.card == card_id)
-        .ok_or_else(|| format!("card '{card_id}' not in {cards_path}"))?;
-    let mut design = hand::load_design(&card.design)?;
+    let (card, mut design) = hand::render_input(Path::new(cards_path), card_id, None)?;
+    let card = &card;
     let app_logo_override = app_design
         .and_then(|app| app.get("design").unwrap_or(app).get("logo"))
         .is_some();
@@ -505,12 +500,7 @@ fn render_card_body(
         note("e4.design=absent");
     }
     let tables = hand::load_tables(Path::new(hand_dir))?;
-    let def = tables
-        .templates
-        .iter()
-        .find(|t| t.id == card.template_id)
-        .ok_or_else(|| format!("template '{}' not in hand/templates.json", card.template_id))?;
-    let mut params = hand::merge_params(&def.defaults_map(), &design.params);
+    let mut params = hand::render_params(&tables, card, &design)?;
     // 卡片自带的示例文本不是用户编辑。设计从别的照片带过来时，`slotText:` 可能还留着
     // 上一张样片的品牌/机型（"PANASONIC"、"DC-S1" …），照原样渲染就会出现
     // 「OPPO 照片 + 经典双行显示 Panasonic」。丢弃与卡片示例文本相同的覆盖，
@@ -576,7 +566,8 @@ fn render_card_body(
         _ => card.exif.clone().unwrap_or_default(),
     };
     let fallback_text = text_needing_fallback(&design.text, &exif, &params);
-    let requires_bundled_cjk = crate::fonts::contains_cjk(&fallback_text);
+    let requires_bundled_cjk =
+        crate::fonts::contains_cjk(&fallback_text) || layers_need_cjk(&design.layers);
     let layout_env = LayoutEnv {
         pw: crop.pw,
         ph: crop.ph,
@@ -941,6 +932,10 @@ fn apply_app_design(design: &mut hand::Design, app: &serde_json::Value) -> Resul
             Some(serde_json::from_value(logo.clone()).map_err(|e| format!("design.logo: {e}"))?)
         };
     }
+    if let Some(layers) = node.get("layers") {
+        design.layers = serde_json::from_value(layers.clone())
+            .map_err(|e| format!("design.layers: {e}"))?;
+    }
     Ok(())
 }
 
@@ -1045,11 +1040,21 @@ fn drop_sample_slot_text(params: &mut hand::Params, card: &Card) {
     });
 }
 
+// Free text lives in design.layers, outside template slots and EXIF.
+// Inspect the literal text only. Image payloads can be several megabytes.
+fn layers_need_cjk(layers: &[hand::Layer]) -> bool {
+    layers.iter().any(|layer| {
+        layer.kind.eq_ignore_ascii_case("text")
+            && layer.text.as_deref().is_some_and(crate::fonts::contains_cjk)
+    })
+}
+
 fn text_needing_fallback(
     text: &hand::TextSettings,
     exif: &Exif,
     params: &hand::Params,
-) -> String {    let mut out = format!(
+) -> String {
+    let mut out = format!(
         "{}\n{}\n{}\n{}\n{}\n{}",
         final_user_text(text), exif.make, exif.model, exif.lens, exif.date_time, exif.line(" ")
     );
@@ -1149,6 +1154,23 @@ mod tests {
 
         let ok = guard_render("test_render", || Ok::<i32, String>(7)).expect("no panic passes through");
         assert_eq!(ok, 7);
+    }
+
+    #[test]
+    fn free_canvas_text_also_selects_android_cjk_fallback() {
+        let mut design: crate::hand::Design =
+            serde_json::from_value(serde_json::json!({"templateId": "freeCanvas"})).unwrap();
+        assert!(!super::layers_need_cjk(&design.layers));
+        apply_app_design(&mut design, &serde_json::json!({"layers": [
+            {"kind":"image", "text":"忽略图片说明"},
+            {"kind":"text", "text":"FRAME"}
+        ]})).unwrap();
+        assert!(!super::layers_need_cjk(&design.layers));
+        apply_app_design(&mut design, &serde_json::json!({"layers": [
+            {"kind":"text", "text":"FRAME"},
+            {"kind":"text", "text":"我的照片 2026"}
+        ]})).unwrap();
+        assert!(super::layers_need_cjk(&design.layers));
     }
 
     #[test]

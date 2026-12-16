@@ -304,7 +304,7 @@ fun DesktopInspectorRail(
                     )
                 }
             }
-            InspectorFootButton(
+            if (tabModel.tabs.isNotEmpty()) InspectorFootButton(
                 text = "恢复本页默认",
                 leading = "↺",
                 enabled = pageModified > 0,

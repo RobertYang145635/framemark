@@ -2,6 +2,12 @@ package com.framemark.native.product
 
 const val PROJECT_SCHEMA_VERSION = 1
 
+/** Per-photo fallback for export when no frame geometry has been rendered yet. */
+fun PhotoRef.watermarkAspect(): Float {
+    val size = PhotoOrientation.displaySize(widthPx, heightPx, orientation)
+    return if (size.width > 0 && size.height > 0) size.width.toFloat() / size.height else 1.5f
+}
+
 /** A photo in the project. The file is referenced, never copied into the project. */
 data class PhotoRef(
     val id: String,
@@ -55,6 +61,11 @@ data class Project(
     val exportSettings: ExportSettings = ExportSettings(),
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
+    val hiddenRecentIds: Set<String> = emptySet(),
+    val hiddenBatchIds: Set<String> = emptySet(),
+    /** Only while a photo uses a regular border. One set of artwork per photo,
+     * never a history or a copy of the independent PNG signature. */
+    val canvasByPhoto: Map<String, PhotoDesign> = emptyMap(),
 ) {
     val activePhoto: PhotoRef? get() = photos.firstOrNull { it.id == activePhotoId }
 
@@ -112,7 +123,10 @@ data class Project(
      * Photos without a design get one when a card is known, otherwise they stay
      * untouched (there is no card to render them with).
      */
-    fun applyWatermarkToAll(spec: ProjectWatermarkSpec? = activeDesign?.overlay): Project {
+    fun applyWatermarkToAll(
+        spec: ProjectWatermarkSpec? = activeDesign?.overlay,
+        displayAspect: ((PhotoRef) -> Float)? = null,
+    ): Project {
         if (photos.isEmpty()) return this
         val fallbackCard = sharedDesign?.cardId ?: selectedCardId ?: activeDesign?.cardId
         val next = LinkedHashMap(designs)
@@ -121,8 +135,12 @@ data class Project(
             val current = designs[photo.id]
                 ?: fallbackCard?.takeIf { it.isNotBlank() }?.let { PhotoDesign.base(it) }
                 ?: return@forEach
-            if (current.overlay == spec) return@forEach
-            next[photo.id] = current.copy(overlay = spec)
+            val placed = if (spec != null && displayAspect != null && photo.id != activePhotoId &&
+                photo.widthPx > 0 && photo.heightPx > 0) {
+                spec.copy(photoAspect = displayAspect(photo))
+            } else spec
+            if (current.overlay == placed) return@forEach
+            next[photo.id] = current.copy(overlay = placed)
             changed = true
         }
         return if (changed) copy(designs = next) else this
@@ -133,16 +151,36 @@ data class Project(
         val remaining = photos.filterNot { it.id == photoId }
         return copy(
             photos = remaining,
+            hiddenRecentIds = hiddenRecentIds - photoId,
+            hiddenBatchIds = hiddenBatchIds - photoId,
             activePhotoId = if (activePhotoId == photoId) remaining.firstOrNull()?.id else activePhotoId,
             designs = designs - photoId,
+            canvasByPhoto = canvasByPhoto - photoId,
         )
     }
 
-    fun selectPhoto(photoId: String): Project =
-        if (photoId == activePhotoId || photos.none { it.id == photoId }) this else copy(activePhotoId = photoId)
+    fun hideRecent(ids: Set<String>): Project = copy(
+        hiddenRecentIds = hiddenRecentIds + photos.map { it.id }.filter { it in ids },
+    )
 
-    fun setDesign(photoId: String, design: PhotoDesign): Project =
-        if (photos.none { it.id == photoId }) this else copy(designs = designs + (photoId to design))
+    fun selectPhoto(photoId: String): Project =
+        if (photoId == activePhotoId || photos.none { it.id == photoId }) this else copy(activePhotoId = photoId, hiddenRecentIds = hiddenRecentIds - photoId)
+
+    fun setDesign(photoId: String, design: PhotoDesign): Project {
+        if (photos.none { it.id == photoId }) return this
+        val current = designs[photoId]
+        val canvases = when {
+            design.cardId == CANVAS_ID -> canvasByPhoto - photoId
+            current?.cardId == CANVAS_ID && !current.isUntouched ->
+                canvasByPhoto + (photoId to current.withoutOverlay())
+            else -> canvasByPhoto
+        }
+        return copy(
+            designs = designs + (photoId to design),
+            canvasByPhoto = canvases,
+            hiddenRecentIds = hiddenRecentIds - photoId,
+        )
+    }
 
     /** Edits the active photo only; no active photo (or no design) is a no-op. */
     fun updateActiveDesign(transform: (PhotoDesign) -> PhotoDesign): Project {
@@ -156,13 +194,20 @@ data class Project(
      * Applies a border to the active photo. Parameters reset to the card default
      * (a preset's values arrive through [setDesign]); the watermark survives.
      */
-    fun applyCard(cardId: String, styleId: String? = null): Project {
+    fun applyCard(cardId: String, styleId: String? = null, restoreCanvasFrame: Boolean = false): Project {
         val photoId = activePhotoId ?: return copy(selectedCardId = cardId)
-        val overlay = designs[photoId]?.overlay
-        val next = PhotoDesign.base(cardId, styleId).let {
-            if (overlay != null) it.copy(overlay = overlay) else it
+        val current = designs[photoId]
+        val canvas = if (cardId == CANVAS_ID) {
+            current?.takeIf { it.cardId == CANVAS_ID } ?: canvasByPhoto[photoId]
+        } else null
+        // Undo restores the original frame. The explicit no-border action keeps
+        // the artwork but deliberately removes a previous white or glass frame.
+        val next = when {
+            canvas == null -> PhotoDesign.base(cardId, styleId)
+            restoreCanvasFrame || canvas.params["frameMode"] == null -> canvas
+            else -> canvas.withParam("frameMode", "none")
         }
-        return copy(selectedCardId = cardId, designs = designs + (photoId to next))
+        return setDesign(photoId, next.withOverlay(current?.overlay)).copy(selectedCardId = cardId)
     }
 
     fun withExportSettings(settings: ExportSettings): Project =

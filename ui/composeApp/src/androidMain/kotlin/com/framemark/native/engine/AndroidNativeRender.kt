@@ -1,5 +1,6 @@
 package com.framemark.native.engine
 
+import com.framemark.native.product.CANVAS_ID
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -55,6 +56,38 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
         val dataUrl: String,
     )
 
+    // The Android Skia archive cannot decode WebP. Convert only the JNI copy,
+    // including layers in projects saved by older mobile and desktop builds.
+    private val canvasPngs = object : android.util.LruCache<String, String>(4 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: String) = 2 * (key.length + value.length)
+    }
+
+    private fun canvasImageForEngine(layer: com.framemark.native.product.CanvasLayer): com.framemark.native.product.CanvasLayer {
+        val url = layer.dataUrl ?: return layer
+        // Some older imports wrote the PNG media type for a WebP payload.
+        val start = url.indexOf(',') + 1
+        if (!url.startsWith("UklGR", start) && !url.startsWith("data:image/webp;", ignoreCase = true)) return layer
+        canvasPngs.get(url)?.let { return layer.copy(dataUrl = it) }
+        val bytes = Base64.decode(url.substring(start), Base64.DEFAULT)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth.toLong() * bounds.outHeight > 16_777_216L) {
+            throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-002", "画布图片无法读取或尺寸过大")
+        }
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-002", "画布图片无法解码")
+        val png = try {
+            ByteArrayOutputStream().use { output ->
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output))
+                "data:image/png;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        canvasPngs.put(url, png)
+        return layer.copy(dataUrl = png)
+    }
+
     private val handLogoCache = LinkedHashMap<String, InlineHandLogo>(8, 0.75f, true)
     private val handLogoCacheLock = Any()
     private val irLogoStageLock = Any()
@@ -91,7 +124,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
 
     override fun supports(cardId: String): Boolean =
         NativeEngineProbe.load() == "loaded" && NativeEngineProbe.renderLinked() &&
-            (byUiCard.containsKey(cardId) || handCards.contains(cardId))
+            (byUiCard.containsKey(cardId) || handCards.contains(cardId) || (cardId == CANVAS_ID && data.handDir != null))
 
     override fun supportsExport(cardId: String): Boolean = supports(cardId)
 
@@ -604,7 +637,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
 
         val cards = data.handCardsJson ?: error("hand cards bundle missing")
         val selectedLogo = resolveHandLogo(design, overridePhoto)
-        val userPhoto = currentUserPhoto().orEmpty()
+        val userPhoto = currentUserPhoto() ?: if (cardId == CANVAS_ID) data.photo else ""
         fun call(useNative: Boolean, maxEdge: Int): String = NativeEngineProbe.renderExportHand(
             cardsPath = cards,
             cardId = cardId,
@@ -752,7 +785,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
                 FmLog.info("FM_DESIGN_OVERRIDE") { "params=${params.size} text=${text.size}" }
             }.onFailure { FmLog.warn("FM_DESIGN_OVERRIDE_FAIL") { "${it.message}"} }
         }
-        if (params.isEmpty() && text.isEmpty() && !fitNative && handLogo == null) return ""
+        if (params.isEmpty() && text.isEmpty() && !fitNative && handLogo == null && design.layers.isEmpty()) return ""
         fun jsonOf(map: Map<String, Any?>): org.json.JSONObject {
             val o = org.json.JSONObject()
             map.forEach { (k, v) -> o.put(k, v) }
@@ -771,6 +804,10 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
                 .put("dataUrl", logo.dataUrl))
         }
         if (fitNative) doc.put("fitMode", "native")
+        // 自由画布图层：手机端与桌面走同一份 `layers[]`，引擎按 z 顺序画。
+        if (design.layers.isNotEmpty()) {
+            doc.put("layers", org.json.JSONArray(com.framemark.native.product.CanvasLayers.encodeJson(design.layers.map(::canvasImageForEngine))))
+        }
         // The payload crosses JNI, whose modified UTF-8 cannot carry characters
         // outside the BMP; escaping the surrogate halves keeps it ASCII and the
         // engine's own JSON parser rebuilds the text. Without this, one emoji in a
@@ -794,7 +831,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
         val selectedLogo = resolveHandLogo(design, overridePhoto)
         // The standard photo arg stays the current global; the explicit override
         // (when present) wins inside the engine. Empty keeps the bundled sample.
-        val userPhoto = currentUserPhoto().orEmpty()
+        val userPhoto = currentUserPhoto() ?: if (cardId == CANVAS_ID) data.photo else ""
         val started = SystemClock.elapsedRealtime()
         // Interactive tier: the engine may decode the source photo at ~2x the
         // preview canvas instead of full resolution. The canvas, layout, crop,

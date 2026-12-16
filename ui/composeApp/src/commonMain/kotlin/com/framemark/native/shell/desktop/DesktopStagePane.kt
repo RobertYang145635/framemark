@@ -1,5 +1,8 @@
 package com.framemark.native.shell.desktop
 
+import com.framemark.native.shell.canvas.CanvasEditor
+import com.framemark.native.shell.canvas.CanvasPreview
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -43,6 +46,7 @@ import com.framemark.native.inspector.OutputPixels
 import com.framemark.native.inspector.textSlotNavEntries
 import com.framemark.native.library.LibraryCard
 import com.framemark.native.library.LibraryPreview
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.FmLog
 import com.framemark.native.product.toDesignSnapshot
 import com.framemark.native.shell.displayPixels
@@ -107,6 +111,7 @@ internal fun EditStage(
     onPickBorder: () -> Unit = {},
     /** 右栏当前页签；水印引导线只在 水印 页显示（WP-R D8）。 */
     inspectorPage: InspectorPage? = null,
+    canvasEditing: CanvasEditor? = null,
 ) {
     val native = card != null && NativeEngine.supports(card.id)
     val activeDesign = projects.activeDesign
@@ -144,7 +149,18 @@ internal fun EditStage(
     var comparing by remember { mutableStateOf(false) }
 
     // AU2 A-06：顶栏的导出尺寸与右栏「导出尺寸」、手机样式页共用 [OutputSize]。
-    val exportPixels = stageExportPixels(
+    val exportPixels = if (card?.id == CANVAS_ID && activeDesign != null) {
+        val original = projects.activePhoto?.displayPixels()
+        val inset = when (activeDesign.params["frameMode"]) {
+            "white", "glass" -> ((activeDesign.params["frameInsetPct"] as? Number)?.toDouble() ?: 4.0).coerceIn(0.0, 12.0) / 100
+            else -> 0.0
+        }
+        val settings = projects.exportSettingsForUi()
+        val canvas = original?.let {
+            OutputPixels(kotlin.math.round(it.width / (1 - 2 * inset)).toInt(), kotlin.math.round(it.height / (1 - 2 * inset)).toInt())
+        }
+        com.framemark.native.inspector.OutputSize.applyLongEdge(canvas, settings.sizeMode, settings.longEdge)
+    } else stageExportPixels(
         model = model?.takeIf { it.cardId == card?.id },
         session = session,
         photo = projects.activePhoto,
@@ -311,6 +327,8 @@ internal fun EditStage(
                             },
                             onRenderedPx = { w, h -> renderedPx = IntSize(w, h) },
                             watermarkGuides = inspectorPage == InspectorPage.Watermark,
+                            canvasEditing = canvasEditing,
+                            canvasZoom = zoom,
                         )
                         else -> ProjectPhotoStage(projects = projects, card = card, design = design)
                     }
@@ -366,7 +384,9 @@ internal fun EditStage(
                 DesktopStageCompareFlag(modifier = Modifier.align(Alignment.TopCenter))
             }
             val appearance = LocalAppearance.current
-            DesktopStageToolbar(
+            if (canvasEditing != null && canvasEditing.textId != null) {
+                CanvasTextStrip(canvasEditing, Modifier.align(Alignment.BottomCenter))
+            } else DesktopStageToolbar(
                 zoomLabel = if (zoom <= 1f) "适合" else "${(zoom * 100).roundToInt()}%",
                 zoomDescription = "当前 ${(zoom * 100).roundToInt()}%，点击适合窗口",
                 compareActive = comparing || holdOriginal,
@@ -424,6 +444,8 @@ private fun DesktopNativeStage(
     onRenderedPx: (Int, Int) -> Unit,
     /** 水印引导线是否显示（只有打开水印页时为真，见 WP-R D8）。 */
     watermarkGuides: Boolean = false,
+    canvasEditing: CanvasEditor? = null,
+    canvasZoom: Float = 1f,
 ) {
     // The watermark anchor needs the render's photo rect, which only exists after
     // the first frame; bumping the version re-keys the overlay so the mark lands
@@ -459,43 +481,54 @@ private fun DesktopNativeStage(
                 ),
         ) {
             Box(Modifier.fillMaxSize()) {
-            NativeStagePreview(
-                card = card,
-                design = design,
-                modifier = Modifier.fillMaxSize(),
-                overlay = overlay,
-                photoPath = projects.activePhoto?.path,
-                onRendered = { w, h, _ ->
-                    geometryVersion++
-                    renderedSize = IntSize(w, h)
-                    onRenderedPx(w, h)
-                },
-                onTextSlots = textSlots::update,
-                highlightedTextSlotKey = highlightedTextSlotKey,
-                highlightedTextSlotLabel = highlightedTextSlotLabel,
-                // WP-C §4.5: the watermark can be dragged directly on the photo; the
-                // dashed frame shows the cell it may move in, and the write-back is the
-                // same absolute dx/dy the 水印 page sliders use.
-                watermark = desktopWorkflowWatermark(projects.watermark()),
-                onWatermarkNudge = { dx, dy -> projects.updateWatermark(dx = dx, dy = dy) },
-                // WP-R D8：虚线区域框/十字辅助线只在编辑水印时出现。演示稿的普通
-                // 编辑态（有水印）没有这层线，所以按当前页签开关。
-                watermarkGuides = watermarkGuides,
-            )
-            if (showExifHints && renderedSize.width > 0 && renderedSize.height > 0) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val densityNow = androidx.compose.ui.platform.LocalDensity.current
-                    val box = with(densityNow) {
-                        IntSize(maxWidth.toPx().toInt(), maxHeight.toPx().toInt())
+            if (card.id == CANVAS_ID && canvasEditing != null) {
+                androidx.compose.runtime.key(canvasEditing) {
+                    CanvasPreview(
+                        card, design, overlay, projects.activePhoto?.path, canvasEditing,
+                        onRendered = { w, h, _ -> onRenderedPx(w, h) },
+                    ) { geo, ready, slots ->
+                        DesktopCanvas(canvasEditing, geo, canvasZoom, ready, slots)
                     }
-                    com.framemark.native.shell.ExifSlotHintLayer(
-                        slots = textSlots.slots,
-                        samples = emptyMap(),
-                        bitmapWidth = renderedSize.width,
-                        bitmapHeight = renderedSize.height,
-                        boxSize = box,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                }
+            } else {
+                NativeStagePreview(
+                    card = card,
+                    design = design,
+                    modifier = Modifier.fillMaxSize(),
+                    overlay = overlay,
+                    photoPath = projects.activePhoto?.path,
+                    onRendered = { w, h, _ ->
+                        geometryVersion++
+                        renderedSize = IntSize(w, h)
+                        onRenderedPx(w, h)
+                    },
+                    onTextSlots = textSlots::update,
+                    highlightedTextSlotKey = highlightedTextSlotKey,
+                    highlightedTextSlotLabel = highlightedTextSlotLabel,
+                    // WP-C §4.5: the watermark can be dragged directly on the photo; the
+                    // dashed frame shows the cell it may move in, and the write-back is the
+                    // same absolute dx/dy the 水印 page sliders use.
+                    watermark = desktopWorkflowWatermark(projects.watermark()),
+                    onWatermarkNudge = { dx, dy -> projects.updateWatermark(dx = dx, dy = dy) },
+                    // WP-R D8：虚线区域框/十字辅助线只在编辑水印时出现。演示稿的普通
+                    // 编辑态（有水印）没有这层线，所以按当前页签开关。
+                    watermarkGuides = watermarkGuides,
+                )
+                if (showExifHints && renderedSize.width > 0 && renderedSize.height > 0) {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val densityNow = androidx.compose.ui.platform.LocalDensity.current
+                        val box = with(densityNow) {
+                            IntSize(maxWidth.toPx().toInt(), maxHeight.toPx().toInt())
+                        }
+                        com.framemark.native.shell.ExifSlotHintLayer(
+                            slots = textSlots.slots,
+                            samples = emptyMap(),
+                            bitmapWidth = renderedSize.width,
+                            bitmapHeight = renderedSize.height,
+                            boxSize = box,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
             }

@@ -56,6 +56,17 @@ data class LibraryCard(
     val declaredText: DeclaredText = DeclaredText(),
 )
 
+/** The no-border action opens the editor directly. It does not need a captured
+ * template, a preview resource or an entry in the border categories. */
+internal val CanvasMode = LibraryCard(
+    id = com.framemark.native.product.CANVAS_ID,
+    name = "自由画布",
+    category = "canvas",
+    categoryName = "照片与水印",
+    brand = null, vendor = null, family = null, fidelity = null, badge = null,
+    en = null, systemStyle = null, previewSourcePath = "", previewFile = "",
+)
+
 data class LibraryCategory(
     val key: String,
     val name: String,
@@ -70,7 +81,10 @@ data class LibrarySnapshot(
     /** Cards whose preview row is missing/empty — reported, never silently blank. */
     val unmappedPreviewIds: List<String>,
     val generatedAt: String,
-)
+) {
+    /** Used only to resolve a saved design, preset, batch item or undo target. */
+    internal val projectCards = cards + CanvasMode
+}
 
 data class LibraryLoadResult(
     val snapshot: LibrarySnapshot,

@@ -33,9 +33,10 @@ object ExportSizeProbe {
         val pixels: Long,
         val quality: Int,
         val format: String,
+        val design: DesignSnapshot,
     )
 
-    private val cache = HashMap<Key, Long>()
+    private val cache = LinkedHashMap<Key, Long>()
 
     /**
      * 小样字节 → 成片字节。
@@ -74,53 +75,43 @@ object ExportSizeProbe {
         gainMapBytes: Long = 0L,
         outputDirectory: String?,
     ): Long? {
+        if (format != ExportFormat.Jpeg) return null
         val pixels = canvasWidth.toLong() * canvasHeight.toLong()
         if (pixels <= 0L || cardId.isBlank()) return null
         val dir = outputDirectory?.trimEnd('/', '\\')?.takeIf { it.isNotEmpty() } ?: return null
-        val key = Key(cardId, photoPath.orEmpty(), pixels, quality, format.id)
-        cache[key]?.let { return it }
+        val key = Key(cardId, photoPath.orEmpty(), pixels, quality, format.id, design)
+        synchronized(cache) { cache[key] }?.let { return it + gainMapBytes.coerceAtLeast(0L) }
         val api = WorkflowEnv.nativeRender ?: return null
         if (!api.supports(cardId)) return null
 
-        val stamp = System.currentTimeMillis()
-        val target = "$dir/size-probe-$stamp.${format.extension}"
-        val image = withContext(Dispatchers.Default) {
-            runCatching {
-                // 用 **export** 模式：只有那条路径会按 `format`/`quality` 真的写出 JPEG，
-                // 并且认调用方给的 `outputPath`（preview 模式自己生成 PNG 文件名，
-                // 读到的永远是 PNG）。长边必须用 `longEdge` 传：export 模式下
-                // `longEdge == null` 意味着「原尺寸」，235 MP 的照片会把内存撑爆。
+        val target = "$dir/size-probe-${kotlin.random.Random.nextLong()}.jpg"
+        val scaled = try {
+            val image = withContext(Dispatchers.Default) {
                 api.render(
-                    cardId = cardId,
-                    design = design,
-                    mode = "export",
-                    maxEdge = null,
-                    format = SampleFormat.Jpeg,
-                    quality = quality,
-                    longEdge = SAMPLE_LONG_EDGE,
-                    outputPath = target,
-                    photoPath = photoPath,
+                    cardId = cardId, design = design, mode = "export", maxEdge = null,
+                    format = SampleFormat.Jpeg, quality = quality, longEdge = SAMPLE_LONG_EDGE,
+                    outputPath = target, photoPath = photoPath,
                 )
-            }.getOrNull()
-        } ?: return null
-        // 只有 JPEG 的质量档有意义（Parsed 时 PNG/WebP 走系数，调用方不调这里）。
-        if (format != ExportFormat.Jpeg) return null
-        // 小样只是量体积用的：读完就删，别把临时文件留在导出目录里。
-        val sampleBytes = withContext(Dispatchers.IO) {
-            try {
-                runCatching { WorkflowEnv.platform?.readBytes(target)?.size?.toLong() }.getOrNull()
-            } finally {
+            }
+            val bytes = withContext(Dispatchers.IO) { WorkflowEnv.platform?.fileSize(target) } ?: return null
+            scaleSample(bytes, image.width.toLong() * image.height, pixels)
+        } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return null
+        } finally {
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
                 runCatching { WorkflowEnv.platform?.deleteExportTemporary(target) }
             }
-        } ?: return null
-        val samplePixels = image.width.toLong() * image.height.toLong()
-        val scaled = scaleSample(sampleBytes, samplePixels, pixels)
+        }
         if (scaled <= 0L) return null
-        val total = scaled + METADATA_BYTES + gainMapBytes.coerceAtLeast(0L)
-        cache[key] = total
-        return total
+        val base = scaled + METADATA_BYTES
+        if (design.layers.isEmpty()) synchronized(cache) {
+            cache[key] = base
+            if (cache.size > 32) cache.remove(cache.keys.first())
+        }
+        return base + gainMapBytes.coerceAtLeast(0L)
     }
 
-    /** 单元测试用：清掉缓存（生产里缓存按卡片/照片/质量自然失效，不会无限长）。 */
-    internal fun clearCache() = cache.clear()
+    internal fun clearCache() = synchronized(cache) { cache.clear() }
 }

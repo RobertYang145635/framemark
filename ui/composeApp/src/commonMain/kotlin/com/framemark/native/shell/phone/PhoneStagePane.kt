@@ -1,5 +1,6 @@
 package com.framemark.native.shell.phone
 
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.theme.AppearanceEnv
 import com.framemark.native.theme.LocalFmColors
 import com.framemark.native.theme.StageTone
@@ -71,6 +72,7 @@ import com.framemark.native.library.LibraryCard
 import com.framemark.native.library.LibraryPreview
 import com.framemark.native.library.LibraryPreviewLoader
 import com.framemark.native.shell.ExifSlotHintLayer
+import com.framemark.native.shell.canvas.CanvasPreview
 import com.framemark.native.shell.phone.PhoneHoldCompareChip
 import com.framemark.native.shell.phone.PhoneStageBands
 import com.framemark.native.shell.phone.PhoneStageChip
@@ -188,6 +190,8 @@ internal fun StageArea(
      */
     showWatermarkAnchorLayer: Boolean = false,
     onWatermarkAnchorPick: (Int) -> Unit = {},
+    /** 自由画布的图层编辑（非该卡为 null，舞台完全不画这一层）。 */
+    canvasEditing: CanvasEditing? = null,
     /**
      * The user's crop choice for this photo, when the photo box really crops it.
      * Null on a box that shows the whole photo — there is nothing to choose then,
@@ -195,6 +199,7 @@ internal fun StageArea(
      */
     crop: PhoneCropUi? = null,
 ) {
+    val canvas = canvasEditing?.takeIf { card?.id == CANVAS_ID && activeDesign?.cardId == card.id }
     val activeCrop = crop?.takeIf { it.active }
     val cropActive = activeCrop != null
     // Motion batch 2 (2026-11-14): entering the crop editor is a 200 ms crossfade of
@@ -226,11 +231,15 @@ internal fun StageArea(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // Keep the toolbar outside the photo and its pan/zoom transform.
+                .then(if (canvas != null) Modifier
+                    .padding(bottom = PhoneStageBands.photoBottom(focusMode) + PhoneCanvasBarHeight)
+                    .clipToBounds() else Modifier)
                 .padding(
                     start = PhoneStageBands.PhotoSide,
                     end = PhoneStageBands.PhotoSide,
                     top = PhoneStageBands.PhotoTop,
-                    bottom = PhoneStageBands.photoBottom(focusMode),
+                    bottom = if (canvas != null) 14.dp else PhoneStageBands.photoBottom(focusMode),
                 ),
         ) {
             Box(
@@ -292,6 +301,21 @@ internal fun StageArea(
                     }
                 } else when {
                     card == null -> StagePlaceholder(tray = tray, onOpenBorder = onOpenBorder)
+                    canvas != null && activeDesign != null && NativeEngine.supports(card.id) -> {
+                        CanvasPreview(
+                            card = card, design = activeDesign, editor = canvas.editor,
+                            overlay = watermark?.toOverlay(watermark.photoAspect),
+                            path = tray.selected?.path, onRendered = onRendered, onFailed = onFailed,
+                        ) { geo, ready, slots ->
+                            PhoneCanvasEditor(canvas.editor, geo, stageSize, zoom, ready, slots) {
+                                if (showWatermarkAnchorLayer && watermark != null && canvas.editor.selected == null) {
+                                    PhoneWatermarkAnchorLayer(
+                                        geo, stageSize, density, canvasAnchor(watermark), onWatermarkAnchorPick,
+                                    )
+                                }
+                            }
+                        }
+                    }
                     NativeEngine.supports(card.id) -> NativeStagePreview(
                         // The phone stage deliberately omits `overlay`: WatermarkOverlay
                         // is the single live watermark layer. Rendering it here as well
@@ -329,7 +353,7 @@ internal fun StageArea(
                     }
                 }
                 if (!compare && !cropActive) {
-                    watermark?.let { spec ->
+                    if (canvas == null) watermark?.let { spec ->
                         previewGeo?.let { geo ->
                             WatermarkOverlay(
                                 spec = spec,
@@ -341,7 +365,7 @@ internal fun StageArea(
                         }
                     }
                     // 九宫格画在水印层之上：位置选择在画布上，面板只留参数行。
-                    if (showWatermarkAnchorLayer) {
+                    if (showWatermarkAnchorLayer && canvas == null) {
                         val spec = watermark
                         val geo = previewGeo
                         if (spec != null && geo != null) {
@@ -356,6 +380,13 @@ internal fun StageArea(
                     }
                 }
             }
+        }
+        if (canvas != null && !compare && !cropActive) {
+            PhoneCanvasToolbar(
+                canvas,
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = PhoneStageBands.photoBottom(focusMode)),
+            )
         }
         // 缺陷 2（"像别人家的照片"）：预览彻底失败时舞台显示的是内置静态样张，它自带
         // 白边和山景，看起来就是一张别人的照片。这里给样张压一层 12 % 的舞台底色，再
@@ -401,6 +432,7 @@ internal fun StageArea(
                 PhoneStageChip(
                     text = when {
                         compare -> "原图"
+                        canvas != null -> canvas.layerLabel()
                         borderName == null -> "未选边框"
                         // 配色方案 §4.1：已应用边框的名称只在底板「当前项」一处；
                         // 画布 chip 只承担定位/手势提示。专注模式收起底板时例外，
@@ -408,8 +440,9 @@ internal fun StageArea(
                         focusMode -> borderName
                         else -> "边框"
                     },
-                    description = borderName?.let { "当前边框：$it" } ?: "当前边框",
-                    hint = hint,
+                    onClick = if (canvas != null && !compare && canvas.hasItems) ({ canvas.selectNext() }) else null,
+                    description = if (canvas != null) canvas.layerLabel() else borderName?.let { "当前边框：$it" } ?: "当前边框",
+                    hint = hint ?: canvas?.hint()?.takeUnless { compare },
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = PhoneStageBands.PillInset, bottom = PhoneStageBands.PillInset)

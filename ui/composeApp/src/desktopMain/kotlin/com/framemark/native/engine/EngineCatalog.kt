@@ -1,5 +1,6 @@
 package com.framemark.native.engine
 
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.library.Json
 import com.framemark.native.library.jsonInt
 import com.framemark.native.library.jsonList
@@ -65,9 +66,14 @@ class EngineCatalog private constructor(
     val hasHandCards: Boolean,
     private val byId: Map<String, EngineCard>,
 ) {
-    fun card(cardId: String): EngineCard? = byId[cardId]
+    private val canvas = if (!hasHandCards) null else EngineCard(
+        cardId = CANVAS_ID, backend = "hand", engineId = CANVAS_ID,
+        name = "自由画布", style = null, cardsFile = null, design = null, slots = emptyList(),
+    )
 
-    fun supports(cardId: String): Boolean = byId.containsKey(cardId)
+    fun card(cardId: String): EngineCard? = if (cardId == CANVAS_ID) canvas else byId[cardId]
+
+    fun supports(cardId: String): Boolean = card(cardId) != null
 
     fun cards(): List<EngineCard> = byId.values.toList()
 

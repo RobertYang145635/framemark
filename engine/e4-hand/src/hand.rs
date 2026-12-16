@@ -131,6 +131,78 @@ pub struct Design {
     pub logo: Option<LogoAsset>,
     #[serde(default)]
     pub avatar: Option<LogoAsset>,
+    /// Free-canvas layers. Only the `freeCanvas` template reads them; every other
+    /// template ignores the field, and an empty list keeps existing designs
+    /// byte-identical.
+    #[serde(default)]
+    pub layers: Vec<Layer>,
+}
+
+/// One free-canvas layer.
+///
+/// Geometry is normalised inside the layer's **reference box**: `photo` is the
+/// photo draw box, `canvas` the whole canvas, so turning a frame on or off moves
+/// photo-anchored layers with the photo instead of leaving them behind. `x`/`y`
+/// are the top-left corner and `w`/`h` the size. For `text`, `h` is both the line
+/// box and the font size, so one drag handle controls both.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Layer {
+    /// `image` (also used for brand marks) or `text`.
+    pub kind: String,
+    /// `photo` (default) or `canvas`.
+    pub reference: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub rotation: f64,
+    pub opacity: f64,
+    pub z: i32,
+    /// Inline image for `image` layers (`data:image/png;base64,…`).
+    pub data_url: Option<String>,
+    pub text: Option<String>,
+    pub font: Option<String>,
+    pub color: Option<String>,
+    /// `left` | `center` | `right` (text only).
+    pub align: Option<String>,
+    pub weight: Option<u16>,
+    pub tracking: Option<f64>,
+}
+
+impl Default for Layer {
+    fn default() -> Self {
+        Self {
+            kind: "image".into(),
+            reference: "photo".into(),
+            x: 0.0,
+            y: 0.0,
+            w: 0.2,
+            h: 0.2,
+            rotation: 0.0,
+            opacity: 1.0,
+            z: 0,
+            data_url: None,
+            text: None,
+            font: None,
+            color: None,
+            align: None,
+            weight: None,
+            tracking: None,
+        }
+    }
+}
+
+impl Layer {
+    /// Reference box of this layer in canvas pixels. `photo` is the photo draw
+    /// box (already inset by the frame), `canvas` the whole canvas.
+    pub fn reference_box(&self, photo: (f32, f32, f32, f32), canvas: (f32, f32)) -> (f32, f32, f32, f32) {
+        if self.reference.eq_ignore_ascii_case("canvas") {
+            (0.0, 0.0, canvas.0, canvas.1)
+        } else {
+            photo
+        }
+    }
 }
 
 fn default_ratio() -> String {
@@ -580,7 +652,7 @@ pub struct CardsFile {
     pub counts: Value,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Card {
     pub card: String,
@@ -611,7 +683,7 @@ pub struct Card {
     pub text: Value,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PhotoRef {
     pub path: PathBuf,
@@ -671,6 +743,84 @@ pub struct OpImage {
     pub r#box: OpBox,
     pub m: [f32; 6],
     pub src: String,
+}
+
+/// Saved projects use this identifier for the editor mode. It is not one of the
+/// bundled borders and has no captured design, sample image or golden file.
+pub const CANVAS_ID: &str = "free-canvas";
+const CANVAS_TEMPLATE: &str = "freeCanvas";
+
+/// The desktop bridge supplies a one-shot design file. On Android the caller
+/// applies the design from JNI to an empty canvas after resolving the input.
+pub fn render_input(
+    cards_path: &Path,
+    id: &str,
+    canvas_design: Option<&Path>,
+) -> Result<(Card, Design), String> {
+    if id != CANVAS_ID {
+        let card = load_cards(cards_path)?
+            .cards
+            .into_iter()
+            .find(|c| c.card == id)
+            .ok_or_else(|| format!("card '{id}' not in {}", cards_path.display()))?;
+        let design = load_design(&card.design)?;
+        return Ok((card, design));
+    }
+    let design = match canvas_design {
+        Some(path) => load_design(path)?,
+        None => Design {
+            template_id: CANVAS_TEMPLATE.into(),
+            variant_id: None,
+            ratio: default_ratio(),
+            fit_mode: None,
+            params: Params::new(),
+            text: TextSettings::default(),
+            logo: None,
+            avatar: None,
+            layers: Vec::new(),
+        },
+    };
+    if design.template_id != CANVAS_TEMPLATE || design.ratio != "original" {
+        return Err("canvas design must use freeCanvas with the original photo ratio".into());
+    }
+    let card = Card {
+        card: CANVAS_ID.into(),
+        template_id: CANVAS_TEMPLATE.into(),
+        ..Card::default()
+    };
+    Ok((card, design))
+}
+
+pub fn render_params(tables: &HandTables, card: &Card, design: &Design) -> Result<Params, String> {
+    if card.card == CANVAS_ID {
+        // Frame and inset defaults live with the canvas layout.
+        return Ok(design.params.clone());
+    }
+    let def = tables
+        .templates
+        .iter()
+        .find(|t| t.id == card.template_id)
+        .ok_or_else(|| format!("template '{}' not in hand/templates.json", card.template_id))?;
+    Ok(merge_params(&def.defaults_map(), &design.params))
+}
+
+#[cfg(test)]
+mod canvas_input_tests {
+    use super::*;
+
+    #[test]
+    fn canvas_needs_no_template_card_or_sample() {
+        let (card, mut design) = render_input(Path::new("absent.json"), CANVAS_ID, None).unwrap();
+        assert!(card.photo.path.as_os_str().is_empty());
+        assert!(card.golden.as_os_str().is_empty());
+        assert!(card.design.as_os_str().is_empty());
+        assert_eq!(design.ratio, "original");
+        assert!(design.layers.is_empty());
+        design.params.insert("frameMode".into(), Value::from("glass"));
+        let tables = HandTables { templates: vec![], variants: vec![], themes: Value::Null };
+        assert_eq!(render_params(&tables, &card, &design).unwrap(), design.params);
+        assert!(render_input(Path::new("absent.json"), "unknown", None).is_err());
+    }
 }
 
 pub fn load_cards(path: &Path) -> Result<CardsFile, String> {

@@ -53,6 +53,16 @@ fun LibraryPreview(
     card: LibraryCard,
     modifier: Modifier = Modifier,
 ) {
+    // A canvas belongs to a project. Only border templates have sample artwork.
+    if (card.id == CanvasMode.id) {
+        Box(
+            modifier.clip(RoundedCornerShape(FmRadii.tile)).background(FmPalette.surfaceMuted),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("画布", style = FmType.labelSmall, color = FmPalette.onSurfaceMuted, maxLines = 1)
+        }
+        return
+    }
     val state by produceState<PreviewState>(initialValue = PreviewState.Loading, card.id, card.previewFile) {
         value = if (card.previewFile.isBlank()) {
             val reason = "no preview row"

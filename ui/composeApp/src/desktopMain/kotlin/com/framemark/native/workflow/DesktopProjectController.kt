@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.framemark.native.inspector.InspectorCardModel
 import com.framemark.native.inspector.ControlType
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.BatchJob
 import com.framemark.native.product.BatchJobError
 import com.framemark.native.product.BatchJobStatus
@@ -12,6 +13,8 @@ import com.framemark.native.product.BatchQueue
 import com.framemark.native.product.DocumentKind
 import com.framemark.native.product.LegacyDocuments
 import com.framemark.native.product.PhotoDesign
+import com.framemark.native.product.watermarkAspect
+import com.framemark.native.product.resolvePhoto
 import com.framemark.native.product.PhotoRef
 import com.framemark.native.product.ProjectPreset
 import com.framemark.native.product.Project
@@ -202,6 +205,10 @@ class DesktopProjectController(
         mutate { it.applyCard(cardId, styleId) }
     }
 
+    override fun restoreCard(cardId: String, styleId: String?) {
+        mutate { it.applyCard(cardId, styleId, restoreCanvasFrame = true) }
+    }
+
     /**
      * WP-D1 phase 2: copy a source photo's border + parameter/text overrides onto
      * other photos. Only `cardId`, `styleId`, `params` and `text` move; the target
@@ -226,6 +233,7 @@ class DesktopProjectController(
                     styleId = source.styleId,
                     params = source.params,
                     text = source.text,
+                    layers = source.layers,
                     baseDesign = source.baseDesign,
                 )
                 if (after != before) {
@@ -410,6 +418,7 @@ class DesktopProjectController(
             val applied = updateActiveOverlay { spec ->
                 ProjectWatermarkSpec(
                     asset = asset,
+                    photoAspect = activePhoto?.watermarkAspect() ?: 1.5f,
                     anchor = spec?.anchor ?: 8,
                     width = spec?.width ?: 0.25f,
                     opacity = spec?.opacity ?: 0.8f,
@@ -449,7 +458,7 @@ class DesktopProjectController(
     }
 
     override fun applyWatermarkToAll() {
-        mutate { it.applyWatermarkToAll() }
+        mutate { it.applyWatermarkToAll(displayAspect = { photo -> photo.watermarkAspect() }) }
     }
 
     override fun clearWatermark() {
@@ -503,6 +512,7 @@ class DesktopProjectController(
             photoPath = photo.path,
             nameIndex = photoIndex(photo.id),
             photoDisplayName = photo.displayName,
+            capturedAt = photo.capturedAt,
             outputDirectory = WorkflowEnv.platform?.exportDir,
         )
     }
@@ -887,7 +897,11 @@ class DesktopProjectController(
                 outputDirectory = platform.exportDir,
                 capturedAt = photo.capturedAt,
             )
-            when (val outcome = batchQueue.submit(job)) {
+            val current = BatchQueue(batchQueue.jobs.filterNot { old ->
+                old.status == BatchJobStatus.Done && old.outputDirectory == job.outputDirectory &&
+                    old.idempotencyKey == job.idempotencyKey && old.outputPath?.let { File(it).isFile } != true
+            })
+            when (val outcome = current.submit(job)) {
                 is SubmitOutcome.Added -> {
                     batchQueue = outcome.queue
                     added++
@@ -935,11 +949,34 @@ class DesktopProjectController(
         FmLog.info("FM_PRODUCT_BATCH_RETRY") { "id=$id" }
     }
 
-    override fun removeBatchJob(id: String) {
-        if (batchQueue.jobs.none { it.id == id }) return
-        batchQueue = BatchQueue(batchQueue.jobs.filterNot { it.id == id })
+    override fun hideBatchPhoto(id: String?) {
+        mutate { it.copy(hiddenBatchIds = if (id == null) emptySet() else it.hiddenBatchIds + id) }
+    }
+
+    override fun setCanvasDesign(photoId: String, design: PhotoDesign) {
+        if (design.cardId != CANVAS_ID) return
+        mutate { current ->
+            if (current.designs[photoId]?.cardId == design.cardId) current.setDesign(photoId, design) else current
+        }
+    }
+
+    override fun clearSettledBatch() {
+        if (batchRunning) return
+        val before = batchQueue
+        batchQueue = BatchQueue(before.jobs.filter { it.status == BatchJobStatus.Queued || it.status == BatchJobStatus.Running })
+        if (!persistBatch()) batchQueue = before
         batchJobs = batchQueue.jobs
-        persistBatch()
+        batchLastSubmit = null
+    }
+
+    override fun removeBatchJob(id: String) {
+        if (batchRunning) return
+        val before = batchQueue
+        if (batchQueue.jobs.none { it.id == id }) return
+        batchQueue = BatchQueue(batchQueue.jobs.filterNot { it.id == id && it.status != BatchJobStatus.Running })
+        if (!persistBatch()) batchQueue = before
+        batchJobs = batchQueue.jobs
+        batchLastSubmit = null
     }
 
     /**
@@ -1035,8 +1072,7 @@ class DesktopProjectController(
         if (job.requiresRebuild) {
             throw EngineFailure("FM-E-BATCH-001", "旧队列缺少稳定序号或输出目录，请重新加入任务")
         }
-        val photo = project.photos.firstOrNull { it.fingerprint == job.photoFingerprint }
-            ?: project.photos.firstOrNull { samePath(it.path, File(job.photoPath ?: "")) }
+        val photo = job.resolvePhoto(project.photos) { a, b -> samePath(a, File(b)) }
             ?: throw EngineFailure("FM-E-INPUT-001", "队列里的照片已不在工程中：${job.displayName}")
         if (!File(photo.path).isFile) {
             throw EngineFailure("FM-E-INPUT-001", "照片文件读不到：${photo.path}")
@@ -1058,6 +1094,7 @@ class DesktopProjectController(
             photoPath = photo.path,
             nameIndex = job.nameIndex ?: throw EngineFailure("FM-E-BATCH-001", "队列缺少稳定文件序号"),
             photoDisplayName = job.displayName,
+            capturedAt = job.capturedAt,
             outputDirectory = job.outputDirectory,
             onOutputPrepared = { path, size, sha ->
                 persistPreparedBatchOutput(job.id, path, size, sha, job.outputReceiptKey)
@@ -1096,11 +1133,7 @@ class DesktopProjectController(
     private fun BatchJob.overlaySpec(): OverlaySpec? {
         val spec = overlay ?: return null
         val file = materialize(spec.asset)
-        val aspect = PreviewGeometry.aspectOf(design.cardId)
-            ?: project.photos.firstOrNull { it.fingerprint == photoFingerprint }?.let {
-                it.widthPx.toFloat() / it.heightPx.coerceAtLeast(1)
-            }
-            ?: 1.5f
+        val aspect = spec.photoAspect.takeIf { it.isFinite() && it > 0.01f } ?: 1.5f
         return spec.toOverlaySpec(file.path, aspect)
     }
 

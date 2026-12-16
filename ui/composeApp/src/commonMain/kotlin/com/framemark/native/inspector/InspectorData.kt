@@ -484,7 +484,11 @@ private fun Map<String, Any?>.float(key: String): Float? = (this[key] as? Number
 // ---------------------------------------------------------------------------
 
 object InspectorModelFactory {
+    /** Canvas tools edit the design itself, so there are no border controls to seed. */
+    internal val canvasModel = emptyModel(com.framemark.native.library.CanvasMode, audited = false)
+
     fun build(card: LibraryCard, snapshot: InspectorSnapshot): InspectorCardModel {
+        if (card.id == canvasModel.cardId) return canvasModel
         val base = buildFrozen(card, snapshot)
         val hints = InspectorHints.provider?.extraControls(card.id).orEmpty()
         return collapseRepeats(mergeHints(base, hints))

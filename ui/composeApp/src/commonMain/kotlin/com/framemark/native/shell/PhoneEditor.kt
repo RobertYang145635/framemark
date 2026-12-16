@@ -100,6 +100,7 @@ import kotlinx.coroutines.withContext
 import com.framemark.native.product.FmLog
 import com.framemark.native.shell.phone.photoIndexOf
 import com.framemark.native.shell.phone.panelTitle
+import com.framemark.native.shell.phone.CanvasEditing
 import com.framemark.native.shell.phone.StageArea
 import com.framemark.native.shell.phone.PreviewGeo
 import com.framemark.native.shell.phone.PhotoStrip
@@ -155,6 +156,8 @@ fun PhoneEditorScreen(
     watermark: WatermarkSpec? = null,
     onWatermarkChange: (WatermarkSpec?) -> Unit = {},
     onPickWatermark: () -> Unit = {},
+    /** 无边框模式的编辑状态，选择普通边框时为空。 */
+    canvasEditing: CanvasEditing? = null,
     /**
      * The photo's chosen crop, written into the design through the same store path
      * the other design edits use (so autosave and the batch queue see it). Only
@@ -209,7 +212,7 @@ fun PhoneEditorScreen(
     var pan by remember { mutableStateOf(Offset.Zero) }
     var stageSize by remember { mutableStateOf(IntSize.Zero) }
     var renderFailure by remember(card?.id) { mutableStateOf<String?>(null) }
-    var previewGeo by remember(card?.id) { mutableStateOf<PreviewGeo?>(null) }
+    var previewGeo by remember(card?.id, tray.selectedId) { mutableStateOf<PreviewGeo?>(null) }
     // 裁切: the pending crop is UI state until 完成 writes it into the design, so a
     // drag can neither spam the project nor leave a half-edited document behind.
     var cropActive by remember { mutableStateOf(false) }
@@ -439,7 +442,7 @@ fun PhoneEditorScreen(
         model = model,
         session = session,
         hasTextSlots = hasTextPage(textSlots.size, textOutputWidth),
-        watermarkModified = WatermarkZones.modifiedCount(watermark),
+        watermarkModified = WatermarkZones.modifiedCount(watermark, freeCanvas = canvasEditing != null),
     )
     // 没有边框时工具条只剩「边框」一格（`phoneToolsFor`）：样式 / 文字 / 水印改的都是
     // 一张还不存在的边框，那三格点开只能回一句「先选择边框」——三次无效点击。
@@ -625,8 +628,8 @@ fun PhoneEditorScreen(
                                 photoIndex = photoIndexOf(tray),
                                 photoCount = tray.count.coerceAtLeast(1),
                                 photosOpen = photosOpen,
-                                canUndo = session.history.canUndo,
-                                canRedo = session.history.canRedo,
+                                canUndo = canvasEditing?.editor?.canUndo == true || session.history.canUndo,
+                                canRedo = canvasEditing?.editor?.canRedo == true || session.history.canRedo,
                                 onBack = {
                                     // Same layers the system back button walks.
                                     when {
@@ -642,7 +645,7 @@ fun PhoneEditorScreen(
                                 onUndo = {
                                     onUndo()
                                     // Only claim an undo when the history really moved.
-                                    undoNotice = session.history.canRedo
+                                    undoNotice = canvasEditing?.editor?.canRedo == true || session.history.canRedo
                                 },
                                 onRedo = {
                                     onRedo()
@@ -688,7 +691,7 @@ fun PhoneEditorScreen(
                             onUndo = {
                                 onUndo()
                                 // 换边框那一步撤销了，就给回「已撤销 · 重做」这条提示。
-                                undoNotice = session.history.canRedo
+                                undoNotice = canvasEditing?.editor?.canRedo == true || session.history.canRedo
                                 borderNotice = false
                             },
                             focusMode = focusMode,
@@ -729,9 +732,14 @@ fun PhoneEditorScreen(
                             // 九宫格写回的那个 anchor（同一份 `watermarkSpecForAnchor`）。
                             showWatermarkAnchorLayer = showsWatermarkAnchorLayer(tool, watermark != null),
                             onWatermarkAnchorPick = { anchor ->
-                                watermark?.let { spec -> onWatermarkChange(watermarkSpecForAnchor(spec, anchor)) }
+                                watermark?.let { spec ->
+                                    val next = if (canvasEditing != null) spec.copy(anchor = anchor, dx = 0f, dy = 0f)
+                                        else watermarkSpecForAnchor(spec, anchor)
+                                    onWatermarkChange(next)
+                                }
                             },
                             crop = cropUi,
+                            canvasEditing = canvasEditing,
                         )
                         if (!focusMode && photosOpen) {
                             PhotoStrip(
@@ -800,6 +808,7 @@ fun PhoneEditorScreen(
                     // 边框库同一套做法：面板上的「选择一个边框 / 换一个边框」只把请求
                     // 递上来，库覆盖层由外壳画（下面那片），所以打开它不移动底板档位。
                     // 全高参数页上不存在这块面板，规则因此也写在 policy 里。
+                    onNoBorder = { pickBorder(com.framemark.native.library.CanvasMode) },
                     onOpenBorderLibrary = {
                         borderLibraryOpen = PhoneSheetPagePolicy.pageAfterLibraryAction(fullParameterPage)
                     },

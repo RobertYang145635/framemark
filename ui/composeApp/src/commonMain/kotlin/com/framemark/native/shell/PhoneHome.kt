@@ -77,11 +77,14 @@ fun PhoneHomeScreen(
     onBatch: () -> Unit,
     onPresets: () -> Unit,
     onOpenRecent: (PhoneRecentEdit) -> Unit,
+    onRemoveRecent: (PhoneRecentEdit) -> Unit = {},
+    onClearRecent: () -> Unit = {},
+    projectCount: Int = 0,
     onOpenAll: () -> Unit,
 ) {
     val samplePath by produceState<String?>(initialValue = null) {
         value = withContext(Dispatchers.Default) {
-            WorkflowEnv.platform?.samplePhotoPath()
+            WorkflowEnv.platform?.bundledSamplePhotoPath()
         }
     }
     val heroPreviews = remember(recent, samplePath) {
@@ -158,8 +161,22 @@ fun PhoneHomeScreen(
             PhoneHomeRecentCard(
                 entries = recent,
                 onOpen = onOpenRecent,
+                onRemove = onRemoveRecent,
+                onClear = onClearRecent,
                 onOpenAll = onOpenAll,
             )
+        } else if (projectCount > 0) {
+            // Clearing history removes the thumbnails, not access to the project.
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(FmRadii.card))
+                    .background(FmPalette.surface).clickable(onClick = onOpenAll)
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("当前项目 · $projectCount 张照片", style = FmType.bodyMedium, color = FmPalette.onSurface)
+                Spacer(Modifier.weight(1f))
+                Text("继续编辑", style = FmType.labelMedium, color = FmPalette.primaryStrong)
+            }
         }
     }
 }

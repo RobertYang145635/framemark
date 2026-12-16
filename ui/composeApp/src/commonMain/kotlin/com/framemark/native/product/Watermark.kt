@@ -54,6 +54,18 @@ class WatermarkAsset(
         const val MAX_BYTES = 32 * 1024 * 1024
         const val MAX_BASE64_CHARS = (MAX_BYTES / 3 + 1) * 4
 
+        /** Bound pixel memory before opening a picked image, even for a long, thin signature. */
+        internal fun decodeSampleSize(width: Int, height: Int): Int {
+            require(width > 0 && height > 0) { "无法读取图片" }
+            var sample = 1
+            while (true) {
+                val w = (width - 1) / sample + 1
+                val h = (height - 1) / sample + 1
+                if (w <= 8192 && h <= 8192 && w.toLong() * h <= 8_000_000L) return sample
+                sample *= 2
+            }
+        }
+
         fun create(
             name: String,
             mimeType: String,

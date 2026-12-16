@@ -66,6 +66,7 @@ fun PhoneBorderPanel(
     onRetry: (() -> Unit)?,
     /** 打开边框库覆盖层（[PhoneBorderLibraryOverlay] 由外壳画在整个编辑器之上）。 */
     onOpenLibrary: () -> Unit,
+    onNoBorder: () -> Unit = {},
     /**
      * 「把当前设计用到全部 N 张」：和导出表单里那一枚是**同一个动作**（UX 审查
      * P1-3 把它从「只存在于导出表单」补到边框面板）。null 时不画。
@@ -94,6 +95,8 @@ fun PhoneBorderPanel(
             // 不会像顶部对齐时那样在「更换」下面挂一条空带。
             verticalArrangement = Arrangement.Center,
         ) {
+            Text("无边框 · 只加水印", color = FmPalette.primaryStrong,
+                modifier = Modifier.clickable(onClick = onNoBorder).padding(vertical = 8.dp))
             CurrentBorderRow(
                 card = card,
                 tileDp = layout.tileDp.dp,

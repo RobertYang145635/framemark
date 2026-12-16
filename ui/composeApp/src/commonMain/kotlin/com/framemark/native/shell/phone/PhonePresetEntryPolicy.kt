@@ -44,7 +44,8 @@ internal object PhonePresetEntryPolicy {
      * 保存成功后的状态行。复用面板里已有的状态文本位置（名字 + 内嵌水印大小），
      * 与桌面 `ProjectPresetSheet` 的成功提示同一套字段。
      */
-    fun savedMessage(name: String, watermarkBytes: Int): String {
+    fun savedMessage(name: String, watermarkBytes: Int, layerCount: Int = 0): String {
+        if (watermarkBytes <= 0 && layerCount > 0) return "已保存「$name」，含 $layerCount 个画布图层"
         if (watermarkBytes <= 0) return "已保存「$name」（无水印）"
         val size = if (watermarkBytes < 1024) "$watermarkBytes B" else "${watermarkBytes / 1024} KB"
         return "已保存「$name」，含水印 $size"

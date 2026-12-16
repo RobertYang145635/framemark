@@ -162,7 +162,7 @@ internal fun BoxScope.PhoneWatermarkAnchorLayer(
 ) {
     val minCellPx = with(density) { PHONE_PARAM_ROW_MIN_TOUCH_DP.dp.toPx() }
     val box = watermarkAnchorLayerBox(geo, stage, minCellPx) ?: return
-    val current = anchor.coerceIn(0, 8)
+    val current = anchor.takeIf { it in 0..8 } // Free positions may have no active preset.
     val touchPx = with(density) { PHONE_PARAM_ROW_MIN_TOUCH_DP.dp }
     Column(
         modifier = Modifier

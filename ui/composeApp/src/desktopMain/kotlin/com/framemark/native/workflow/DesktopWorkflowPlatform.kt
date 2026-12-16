@@ -25,6 +25,8 @@ class DesktopWorkflowPlatform(
     exportDir: String? = null,
 ) : WorkflowPlatform {
 
+    override fun canvasTypeface(text: String, weight: Int) = DesktopCanvasFonts.forText(text, weight)
+
     private val preferencesFile = File(dataDir, "local-export.properties")
     private val preferences = java.util.Properties().apply {
         if (preferencesFile.isFile) runCatching { preferencesFile.inputStream().use { load(it) } }

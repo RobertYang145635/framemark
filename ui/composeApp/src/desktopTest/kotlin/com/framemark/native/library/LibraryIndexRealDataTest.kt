@@ -33,6 +33,21 @@ class LibraryIndexRealDataTest {
 
     private val index: LibraryIndex by lazy { LibraryIndex.of(snapshot) }
 
+    @Test
+    fun canvas_restores_without_a_captured_border_or_a_second_library_entry() {
+        val id = "free-canvas"
+        assertFalse(rawCards.any { it.jsonString("id") == id })
+        assertEquals(CanvasMode, index.card(id))
+        assertEquals(CanvasMode, snapshot.projectCards.single { it.id == id })
+        assertFalse(id in index.knownIds)
+        assertTrue(index.search("自由画布").isEmpty())
+        val common = LibraryIndexView(
+            categoryKey = LibraryIndex.CATEGORY_COMMON, inUse = listOf(id), recent = listOf(id),
+        )
+        assertFalse(id in index.traversal(common).ids)
+        assertNull(index.card("missing-border"))
+    }
+
     // ------------------------------------------------------------------ 全部可达
 
     @Test

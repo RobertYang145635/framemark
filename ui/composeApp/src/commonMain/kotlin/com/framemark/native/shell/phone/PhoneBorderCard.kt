@@ -305,6 +305,10 @@ fun PhoneFramePreview(card: LibraryCard, modifier: Modifier = Modifier) {
         }
         return
     }
+    if (card.id == com.framemark.native.product.CANVAS_ID) {
+        com.framemark.native.library.LibraryPreview(card, modifier)
+        return
+    }
     val bitmap by produceState<ImageBitmap?>(initialValue = null, card.id, card.previewFile) {
         value = if (card.previewFile.isBlank()) {
             null

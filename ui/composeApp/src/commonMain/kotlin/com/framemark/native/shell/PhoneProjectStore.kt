@@ -6,10 +6,12 @@ import androidx.compose.runtime.setValue
 import com.framemark.native.inspector.ControlType
 import com.framemark.native.inspector.ControlValue
 import com.framemark.native.inspector.InspectorCardModel
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.PhotoDesign
 import com.framemark.native.product.PhotoCrop
 import com.framemark.native.product.PhotoCropParams
 import com.framemark.native.product.PhotoRef
+import com.framemark.native.product.watermarkAspect
 import com.framemark.native.product.DocumentKind
 import com.framemark.native.product.FileTooLargeException
 import com.framemark.native.product.LegacyDocuments
@@ -140,6 +142,7 @@ data class RemovedPhoto(
     val ref: PhotoRef,
     val design: PhotoDesign?,
     val index: Int,
+    val canvas: PhotoDesign? = null,
 )
 
 /**
@@ -586,6 +589,10 @@ class PhoneProjectStore(
         else -> null
     }
 
+    fun hideRecent(ids: Set<String>) {
+        if (commit(project.hideRecent(ids))) saveNow()
+    }
+
     fun select(id: String) {
         if (project.activePhotoId == id) return
         if (project.photos.none { it.id == id }) return
@@ -617,6 +624,7 @@ class PhoneProjectStore(
             ref = project.photos[index],
             design = project.designs[id],
             index = index,
+            canvas = project.canvasByPhoto[id],
         )
         remove(id)
         return snapshot
@@ -631,6 +639,7 @@ class PhoneProjectStore(
         next = next.copy(photos = photos)
         val design = removed.design
         if (design != null) next = next.setDesign(removed.ref.id, design)
+        removed.canvas?.let { next = next.copy(canvasByPhoto = next.canvasByPhoto + (removed.ref.id to it)) }
         next = next.selectPhoto(removed.ref.id)
         commit(next)
         saveNow()
@@ -643,7 +652,10 @@ class PhoneProjectStore(
 
     fun clearPhotos() {
         if (project.photos.isEmpty()) return
-        commit(project.copy(photos = emptyList(), activePhotoId = null, designs = emptyMap()))
+        commit(project.copy(
+            photos = emptyList(), activePhotoId = null, designs = emptyMap(),
+            hiddenRecentIds = emptySet(), hiddenBatchIds = emptySet(), canvasByPhoto = emptyMap(),
+        ))
         saveNow()
     }
 
@@ -677,12 +689,13 @@ class PhoneProjectStore(
                 logo = border.logo,
                 params = border.params,
                 text = border.text,
+                layers = border.layers,
                 baseDesign = border.isUntouched,
             )
             next = next.setDesign(photo.id, merged)
         }
         commit(next)
-        commit(project.applyWatermarkToAll(active.overlay))
+        commit(project.applyWatermarkToAll(active.overlay) { it.watermarkAspect() })
     }
 
     /**
@@ -767,13 +780,17 @@ class PhoneProjectStore(
      * (the engine selects a style by styleId); the watermark survives, the
      * parameters restart from the shared design when there is one.
      */
-    fun applyCard(cardId: String, styleId: String?) {
+    fun applyCard(cardId: String, styleId: String?, restoreCanvasFrame: Boolean = false) {
         val photoId = project.activePhotoId
         if (photoId == null) {
             commit(project.copy(selectedCardId = cardId))
             return
         }
         val overlay = project.designs[photoId]?.overlay
+        if (cardId == CANVAS_ID) {
+            commit(project.applyCard(cardId, styleId, restoreCanvasFrame))
+            return
+        }
         val shared = project.sharedDesign
         val next = PhotoDesign.base(cardId, styleId).copy(
             params = shared?.params.orEmpty(),
@@ -844,6 +861,7 @@ class PhoneProjectStore(
         val previous = design.overlay
         val spec = ProjectWatermarkSpec(
             asset = asset,
+            photoAspect = project.photos.firstOrNull { it.id == photoId }?.watermarkAspect() ?: 1.5f,
             anchor = previous?.anchor ?: 8,
             width = previous?.width ?: 0.25f,
             opacity = previous?.opacity ?: 0.8f,
@@ -887,7 +905,7 @@ class PhoneProjectStore(
             FmLog.info("FM_WM_APPLY_ALL") { "skipped: active photo has no watermark" }
             return
         }
-        commit(project.applyWatermarkToAll(spec))
+        commit(project.applyWatermarkToAll(spec) { it.watermarkAspect() })
         saveNow()
         FmLog.info("FM_WM_APPLY_ALL") { "photos=${project.photos.size} sha=${spec.asset.sha256.take(12)}" }
     }

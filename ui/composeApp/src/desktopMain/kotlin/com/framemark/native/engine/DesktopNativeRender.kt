@@ -27,8 +27,6 @@ class DesktopNativeRender(
     private val logos: LogoLibrary = LogoLibrary(),
 ) : NativeRenderApi {
 
-    private val supported = bridge.cardIds().toSet()
-
     /**
      * 照片 → EXIF `Make`：键是 `路径@mtime`，值是厂商名（`""` = 读过了但没有）。
      * 预览会反复问同一张照片，不能每帧重读文件头；换照片 / 重新导入 = 另一个键。
@@ -48,7 +46,7 @@ class DesktopNativeRender(
     }
 
     init {
-        FmLog.info("FM_ENGINE_READY") { "cards=${supported.size} bridge=${bridge.catalog.manifestPath}" }
+        FmLog.info("FM_ENGINE_READY") { "cards=${bridge.cardIds().size} bridge=${bridge.catalog.manifestPath}" }
     }
 
     private suspend fun userLogo(designValue: String): EngineLogo {
@@ -67,7 +65,7 @@ class DesktopNativeRender(
         )
     }
 
-    override fun supports(cardId: String): Boolean = cardId in supported
+    override fun supports(cardId: String): Boolean = bridge.supports(cardId)
 
     override fun supportsWebpExport(): Boolean = true
 
@@ -158,6 +156,7 @@ class DesktopNativeRender(
             val result = bridge.render(
                 cardId = cardId,
                 params = renderParams,
+                layers = design.layers,
                 text = design.text,
                 mode = mode,
                 maxEdge = maxEdge,

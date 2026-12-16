@@ -142,7 +142,11 @@ class LibraryIndex(val snapshot: LibrarySnapshot) {
         vendors.associate { group -> group.key to buildFamilies(group.cards) }
     }
 
-    fun card(id: String?): LibraryCard? = if (id == null) null else cardsById[id]
+    fun card(id: String?): LibraryCard? = when (id) {
+        null -> null
+        CanvasMode.id -> CanvasMode
+        else -> cardsById[id]
+    }
 
     fun nameOfCategory(categoryKey: String): String = categoryName(categoryKey)
 

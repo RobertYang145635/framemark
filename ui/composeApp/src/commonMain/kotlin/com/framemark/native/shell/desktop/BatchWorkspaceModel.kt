@@ -231,11 +231,20 @@ fun batchPhotoRows(
     settings: ExportSettings,
     jobs: List<BatchJob>,
     cardName: (String) -> String?,
+): List<BatchPhotoRow> = batchPhotoRows(photos, designs, settings, jobs, cardName) { true }
+
+fun batchPhotoRows(
+    photos: List<PhotoRef>,
+    designs: Map<String, PhotoDesign>,
+    settings: ExportSettings,
+    jobs: List<BatchJob>,
+    cardName: (String) -> String?,
+    available: (BatchJob) -> Boolean,
 ): List<BatchPhotoRow> = photos.map { photo ->
     val design = designs[photo.id]
     val unchanged = design?.let { current ->
         val key = probeJob(photo, current, settings).idempotencyKey
-        jobs.lastOrNull { it.status == BatchJobStatus.Done && it.idempotencyKey == key }
+        jobs.lastOrNull { it.status == BatchJobStatus.Done && it.idempotencyKey == key && available(it) }
     }
     BatchPhotoRow(
         photoId = photo.id,

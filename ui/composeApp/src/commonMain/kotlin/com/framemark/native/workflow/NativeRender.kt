@@ -66,6 +66,8 @@ data class DesignSnapshot(
     val params: Map<String, Any?>,
     val text: Map<String, Any?>,
     val logoBrand: String? = null,
+    /** 自由画布图层；空列表就是普通模板，不影响任何既有卡的渲染。 */
+    val layers: List<com.framemark.native.product.CanvasLayer> = emptyList(),
 )
 
 /** Axis-aligned rect in image pixels, top-left origin (see [NativeImage.photoRect]). */
@@ -526,6 +528,7 @@ object NativeEngine {
                         extension = settings.format.extension,
                         index = nameIndex,
                         collisionNumber = collisionNumber,
+                        capturedAt = capturedAt,
                         outputDirectory = outputDirectory,
                     )
                     continue
@@ -566,6 +569,7 @@ object NativeEngine {
                     extension = settings.format.extension,
                     index = nameIndex,
                     collisionNumber = collisionNumber,
+                    capturedAt = capturedAt,
                     outputDirectory = outputDirectory,
                 )
             }

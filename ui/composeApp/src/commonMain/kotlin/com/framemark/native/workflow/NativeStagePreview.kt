@@ -178,6 +178,8 @@ fun NativeStagePreview(
      * 所以默认 false，由桌面 shell 在打开水印页时打开。
      */
     watermarkGuides: Boolean = false,
+    /** A live canvas already supplies immediate feedback. Skip the extra low-res pass. */
+    finalOnly: Boolean = false,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val displayEdge = if (constraints.hasBoundedWidth && constraints.hasBoundedHeight) {
@@ -186,7 +188,7 @@ fun NativeStagePreview(
             PreviewTier.MAX_EDGE
         }
         val maxEdge = LaunchOptions.previewMaxEdge ?: adaptivePreviewEdge(displayEdge)
-        val interactiveMaxEdge = PreviewTier.interactiveEdge(maxEdge)
+        val interactiveMaxEdge = if (finalOnly) maxEdge else PreviewTier.interactiveEdge(maxEdge)
         val selectedPhotoPath = PhotoSelection.path
         val photoSelectionVersion = PhotoSelection.version
         val launchPhotoPath = LaunchOptions.userPhotoPath
@@ -702,7 +704,9 @@ fun NativeStagePreview(
             // frame exists it is the whole stage image (stale preview bands would
             // read as part of the photo).
             if (ready == null) {
-                LibraryPreview(card = card, modifier = Modifier.fillMaxSize())
+                if (card.id != com.framemark.native.product.CANVAS_ID) {
+                    LibraryPreview(card = card, modifier = Modifier.fillMaxSize())
+                }
             } else {
                 var reported by remember(ready.requestKey) { mutableStateOf(false) }
                 var layoutLogged by remember(ready.requestKey) { mutableStateOf(false) }

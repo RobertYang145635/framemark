@@ -15,6 +15,7 @@ pub mod blur;
 pub mod brand_footer;
 pub mod editorial;
 pub mod film;
+pub mod free_canvas;
 pub mod glass;
 pub mod glass_palette_portrait;
 pub mod glass_side_card;
@@ -71,6 +72,7 @@ pub fn layout(template_id: &str, env: &LayoutEnv) -> Result<(f32, f32), String> 
         "vertical" => vertical::layout(env),
         "brandFooter" => brand_footer::layout(env),
         "blur" => blur::layout(env),
+        "freeCanvas" => free_canvas::layout(env),
         "ratioMatte" => ratio_matte::layout(env),
         "glass" => glass::layout(env),
         "glassPalettePortrait" => glass_palette_portrait::layout(env),
@@ -121,6 +123,7 @@ pub fn render(env: &mut Env) -> RenderResult {
         "vertical" => vertical::render(env),
         "brandFooter" => brand_footer::render(env),
         "blur" => blur::render(env),
+        "freeCanvas" => free_canvas::render(env),
         "ratioMatte" => ratio_matte::render(env),
         "glass" => glass::render(env),
         "glassPalettePortrait" => glass_palette_portrait::render(env),
@@ -145,6 +148,7 @@ pub fn implemented(template_id: &str) -> bool {
     matches!(
         template_id,
         "bareCover"
+            | "freeCanvas"
             | "overlay"
             | "logoFooter"
             | "ratioBlurSquare"

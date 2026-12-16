@@ -131,8 +131,9 @@ fun FmSlider(
         return min + rawFraction * span
     }
 
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
     fun commit(raw: Float) {
-        onValueChange(FmSliderMath.dragValue(raw, min, max, step, defaultValue))
+        latestOnValueChange(FmSliderMath.dragValue(raw, min, max, step, defaultValue))
     }
 
     val focusRequester = remember { FocusRequester() }
@@ -171,14 +172,15 @@ fun FmSlider(
                     shift = event.isShiftPressed,
                 ) ?: return@onPreviewKeyEvent false
                 onValueChange(next)
+                latestOnValueChangeFinished?.invoke()
                 true
             }
             .pointerInput(enabled, min, max, step, defaultValue) {
                 if (!enabled) return@pointerInput
                 var lastTap: TimeMark? = null
                 awaitEachGesture {
-                    focusRequester.requestFocus()
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    focusRequester.requestFocus()
                     var dragged = false
                     commit(valueAt(down.position.x))
                     var finished = false
@@ -229,6 +231,7 @@ fun FmSlider(
                 if (enabled) {
                     setProgress { target ->
                         onValueChange(target.coerceIn(min, max))
+                        latestOnValueChangeFinished?.invoke()
                         true
                     }
                 }

@@ -101,7 +101,10 @@ fun BatchWorkspace(
         projects.project.exportSettings,
         platform?.preferredJpegQuality() ?: ExportRules.QUALITY_DEFAULT,
     )
-    val rows = batchPhotoRows(projects.photos, projects.project.designs, settings, jobs, cardName)
+    val visiblePhotos = projects.photos.filterNot { it.id in projects.project.hiddenBatchIds }
+    val rows = batchPhotoRows(visiblePhotos, projects.project.designs, settings, jobs, cardName) { job ->
+        job.outputDirectory == platform?.exportDir && job.outputPath?.let { platform?.exists(it) } == true
+    }
     val summary = BatchQueueView.summary(jobs)
     val queueRows = BatchQueueView.rows(jobs)
     val directory = platform?.exportDir ?: "未设置"
@@ -165,13 +168,14 @@ fun BatchWorkspace(
             },
             onSelectAll = { selected = BatchSelection.selectAll(rows) },
             onSelectNone = { selected = emptySet() },
+            onHide = { id -> selected = selected - id; projects.hideBatchPhoto(id) },
             onCreateDesign = onBackToEdit,
             // `styles.css:513` `.batch { grid-template-columns: 296px … 336px }`
             modifier = Modifier.width(296.dp).fillMaxHeight(),
         )
         Box(Modifier.width(1.dp).fillMaxHeight().background(FmPalette.outline))
         BatchContactSheet(
-            photos = projects.photos,
+            photos = visiblePhotos,
             rows = rows,
             jobs = jobs,
             projects = projects,
@@ -189,6 +193,8 @@ fun BatchWorkspace(
             notice = notice,
             running = projects.batchRunning,
             onOpenExportSettings = onOpenExportSettings,
+            onRemove = { projects.removeBatchJob(it) },
+            onClear = { projects.clearSettledBatch() },
             onStart = { enqueueAndStart() },
             onCancelRemaining = { cancelRemaining() },
             onRetryFailed = { retryFailed() },
@@ -213,6 +219,7 @@ private fun BatchPhotoList(
     onToggle: (BatchPhotoRow) -> Unit,
     onSelectAll: () -> Unit,
     onSelectNone: () -> Unit,
+    onHide: (String) -> Unit,
     onCreateDesign: (String) -> Unit,
     modifier: Modifier,
 ) {
@@ -256,7 +263,7 @@ private fun BatchPhotoList(
                         .padding(horizontal = FmRhythm.inlineWide, vertical = FmRhythm.inline),
                 )
                 Text(
-                    text = "清空",
+                    text = "取消全选",
                     style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
                     color = FmPalette.onSurfaceMuted,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onSelectNone)
@@ -266,9 +273,13 @@ private fun BatchPhotoList(
         }
         // 规则 1：面板条带之间的通栏发线。
         Box(Modifier.columnRule())
+        if (projects.project.hiddenBatchIds.isNotEmpty()) {
+            Text("恢复已移出的照片（${projects.project.hiddenBatchIds.size}）", style = FmType.labelMedium,
+                color = FmPalette.primaryStrong, modifier = Modifier.clickable { projects.hideBatchPhoto(null) }.padding(12.dp))
+        }
         if (rows.isEmpty()) {
             Text(
-                text = "还没有导入照片。先到「编辑」用顶栏的「导入」添加照片。",
+                text = if (projects.project.hiddenBatchIds.isNotEmpty()) "批量列表已清空。" else "还没有导入照片。先到「编辑」用顶栏的「导入」添加照片。",
                 style = FmType.bodyMedium,
                 color = FmPalette.onSurfaceMuted,
                 modifier = Modifier.padding(FmSpacing.lg),
@@ -281,6 +292,7 @@ private fun BatchPhotoList(
                         projects = projects,
                         checked = row.photoId in selected,
                         onToggle = { onToggle(row) },
+                        onHide = { onHide(row.photoId) },
                         onCreateDesign = { onCreateDesign(row.photoId) },
                     )
                 }
@@ -288,7 +300,7 @@ private fun BatchPhotoList(
         }
         Box(Modifier.columnRule())
         Text(
-            text = "没选边框的照片不会导出。每张照片按它自己的设计与水印导出。",
+            text = "移出只影响批量列表，原图和编辑内容都会保留。",
             style = FmType.labelSmall,
             color = FmPalette.onSurfaceMuted,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = FmRhythm.group),
@@ -302,6 +314,7 @@ private fun BatchPhotoListRow(
     projects: ProjectHolder,
     checked: Boolean,
     onToggle: () -> Unit,
+    onHide: () -> Unit,
     onCreateDesign: () -> Unit,
 ) {
     val interactive = { if (row.designed) onToggle() else onCreateDesign() }
@@ -351,6 +364,8 @@ private fun BatchPhotoListRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Text("移出", style = FmType.labelSmall, color = FmPalette.primaryStrong,
+            modifier = Modifier.clickable(role = Role.Button, onClick = onHide).padding(8.dp))
         if (!row.designed) {
             Text(
                 text = "去选边框",
@@ -692,6 +707,8 @@ private fun BatchQueuePanel(
     notice: String?,
     running: Boolean,
     onOpenExportSettings: () -> Unit,
+    onRemove: (String) -> Unit,
+    onClear: () -> Unit,
     onStart: () -> Unit,
     onCancelRemaining: () -> Unit,
     onRetryFailed: () -> Unit,
@@ -760,6 +777,10 @@ private fun BatchQueuePanel(
         // 规则 1：面板内的条带（摘要区 / 列表 / 操作条）之间是通栏发线，与 `.bq` 一致。
         Box(Modifier.columnRule())
         // `.qlist`：导出队列（每行 = 文件名 + 状态 + 失败原因/成片名）。
+        if (!running && summary.settled > 0) {
+            Text("清除已结束记录 · 保留文件", style = FmType.labelMedium, color = FmPalette.primaryStrong,
+                modifier = Modifier.clickable(role = Role.Button, onClick = onClear).padding(12.dp))
+        }
         if (queueRows.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
                 Text(
@@ -773,7 +794,7 @@ private fun BatchQueuePanel(
                 Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
             ) {
-                items(queueRows, key = { it.id }) { row -> BatchQueueRowView(row) }
+                items(queueRows, key = { it.id }) { row -> BatchQueueRowView(row, if (running) null else onRemove) }
             }
         }
         notice?.let {
@@ -845,7 +866,7 @@ private fun BatchQueuePanel(
 }
 
 @Composable
-private fun BatchQueueRowView(row: BatchQueueRow) {
+private fun BatchQueueRowView(row: BatchQueueRow, onRemove: ((String) -> Unit)?) {
     val color = when (row.state) {
         BatchRowState.Done -> FmPalette.success
         BatchRowState.Failed -> FmPalette.error
@@ -878,6 +899,8 @@ private fun BatchQueueRowView(row: BatchQueueRow) {
                         color = color,
                         maxLines = 1,
                     )
+                    if (onRemove != null) Text("移除", style = FmType.labelMedium, color = FmPalette.primaryStrong,
+                        modifier = Modifier.clickable(role = Role.Button) { onRemove(row.id) }.padding(8.dp))
                 }
             }
             val detail = row.reason ?: row.outputPath?.substringAfterLast('/')?.substringAfterLast('\\')

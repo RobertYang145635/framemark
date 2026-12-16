@@ -14,6 +14,8 @@ internal class PreviewRequestKey private constructor(
     private val params: List<NamedPreviewValue>,
     private val text: List<NamedPreviewValue>,
     private val logoBrand: String?,
+    /** 自由画布图层：整条栈参与身份，否则加/删/拖图层不会触发重渲染。 */
+    private val layers: List<com.framemark.native.product.CanvasLayer>,
     private val userLogoRevision: Int,
     private val photoPath: String?,
     private val selectedPhotoPath: String?,
@@ -49,6 +51,7 @@ internal class PreviewRequestKey private constructor(
         params = params,
         text = text,
         logoBrand = logoBrand,
+        layers = layers,
         userLogoRevision = userLogoRevision,
         photoPath = photoPath,
         selectedPhotoPath = selectedPhotoPath,
@@ -66,6 +69,7 @@ internal class PreviewRequestKey private constructor(
             params == other.params &&
             text == other.text &&
             logoBrand == other.logoBrand &&
+            layers == other.layers &&
             userLogoRevision == other.userLogoRevision &&
             photoPath == other.photoPath &&
             selectedPhotoPath == other.selectedPhotoPath &&
@@ -83,6 +87,7 @@ internal class PreviewRequestKey private constructor(
         result = 31 * result + params.hashCode()
         result = 31 * result + text.hashCode()
         result = 31 * result + (logoBrand?.hashCode() ?: 0)
+        result = 31 * result + layers.hashCode()
         result = 31 * result + userLogoRevision
         result = 31 * result + (photoPath?.hashCode() ?: 0)
         result = 31 * result + (selectedPhotoPath?.hashCode() ?: 0)
@@ -113,6 +118,7 @@ internal class PreviewRequestKey private constructor(
             params = snapshotMap(design.params),
             text = snapshotMap(design.text),
             logoBrand = design.logoBrand,
+            layers = design.layers,
             userLogoRevision = userLogoRevision,
             photoPath = photoPath,
             selectedPhotoPath = selectedPhotoPath,

@@ -198,7 +198,7 @@ fun PhoneExportSheet(
             hdrHeifSource = heifSource
             // 照片自带增益图时**默认开启**保留 HDR：用户不必自己发现这个开关。
             if (PhoneExportOptions.hdrDefaultOn(gainMap) && !settings.preserveHdr) {
-                session.export = PhoneExportOptions.applyPreserveHdr(settings, true)
+                session.export = PhoneExportOptions.applyPreserveHdr(session.export, true)
             }
         }
     }
