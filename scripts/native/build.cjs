@@ -2386,6 +2386,31 @@ using System;
 using System.Runtime.InteropServices;
 public struct FmSmokeRect { public int Left; public int Top; public int Right; public int Bottom; }
 public class FmSmokeWin32 {
+    private delegate bool WindowVisitor(IntPtr hwnd, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowVisitor visitor, IntPtr data);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int length);
+    public static string Title(IntPtr hwnd) {
+        var text = new System.Text.StringBuilder(512);
+        GetWindowText(hwnd, text, text.Capacity);
+        return text.ToString();
+    }
+    public static IntPtr FindFrame(uint pid) {
+        // AWT may create a 50x50 helper that stays in front of the real frame.
+        IntPtr frame = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr hwnd, IntPtr data) {
+            uint owner;
+            GetWindowThreadProcessId(hwnd, out owner);
+            FmSmokeRect bounds;
+            if (owner != pid || !IsWindowVisible(hwnd) || !GetWindowRect(hwnd, out bounds)
+                || bounds.Right - bounds.Left < 320 || bounds.Bottom - bounds.Top < 240
+                || String.IsNullOrWhiteSpace(Title(hwnd))) return true;
+            frame = hwnd;
+            return false;
+        }, IntPtr.Zero);
+        return frame;
+    }
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out FmSmokeRect rect);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
@@ -2424,12 +2449,18 @@ try {
   while ((Get-Date) -lt $deadline) {
     Start-Sleep -Milliseconds 500
     $candidates = @(Get-PackagedJava)
-    $visible = @($candidates | Where-Object { $_.MainWindowHandle -ne 0 })
-    if ($visible.Count -gt 0) { $target = $visible[0]; break }
+    foreach ($candidate in $candidates) {
+      $frame = [FmSmokeWin32]::FindFrame($candidate.Id)
+      if ($frame -ne [IntPtr]::Zero) {
+        $target = [pscustomobject]@{ Id = $candidate.Id; MainWindowHandle = $frame; MainWindowTitle = [FmSmokeWin32]::Title($frame) }
+        break
+      }
+    }
+    if ($null -ne $target) { break }
   }
-  if ($null -eq $target) { throw ('no javaw main window appeared within ' + $WaitSeconds + 's') }
+  if ($null -eq $target) { throw ('no full-size packaged main window appeared within ' + $WaitSeconds + 's') }
   $result.foundAfterMs = [int]((Get-Date) - $started).TotalMilliseconds
-  $target.Refresh()
+  # Keep the validated HWND. Refresh may switch it to a new helper window.
   $result.pid = $target.Id
   $result.windowHandle = [int64]$target.MainWindowHandle
   $title = [string]$target.MainWindowTitle
