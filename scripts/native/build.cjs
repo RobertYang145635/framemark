@@ -2406,6 +2406,12 @@ function Get-SampledColors($picture, $pictureWidth, $pictureHeight) {
   }
   return $colors.Count
 }
+$expectedJavaw = [System.IO.Path]::GetFullPath((Join-Path $WorkingDirectory 'runtime/bin/javaw.exe'))
+function Get-PackagedJava {
+  Get-Process -Name javaw -ErrorAction SilentlyContinue | Where-Object {
+    $result.beforePids -notcontains $_.Id -and $_.Path -eq $expectedJavaw
+  }
+}
 $failure = $null
 try {
   $result.beforePids = @(Get-Process -Name javaw -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
@@ -2416,7 +2422,7 @@ try {
   $target = $null
   while ((Get-Date) -lt $deadline) {
     Start-Sleep -Milliseconds 500
-    $candidates = @(Get-Process -Name javaw -ErrorAction SilentlyContinue | Where-Object { $result.beforePids -notcontains $_.Id })
+    $candidates = @(Get-PackagedJava)
     $visible = @($candidates | Where-Object { $_.MainWindowHandle -ne 0 })
     if ($visible.Count -gt 0) { $target = $visible[0]; break }
   }
@@ -2473,20 +2479,20 @@ try {
 }
 $killStarted = Get-Date
 try {
-  $result.killedPids = @(Get-Process -Name javaw -ErrorAction SilentlyContinue | Where-Object { $result.beforePids -notcontains $_.Id } | ForEach-Object { $_.Id })
-  if ($result.pid -ne 0 -and $result.killedPids -notcontains $result.pid) { $result.killedPids = @($result.killedPids) + $result.pid }
-  foreach ($processId in $result.killedPids) { Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue }
+  $owned = @(Get-PackagedJava)
+  $result.killedPids = @($owned | ForEach-Object { $_.Id })
+  foreach ($process in $owned) { Stop-Process -InputObject $process -Force -ErrorAction SilentlyContinue }
   $deadline = (Get-Date).AddSeconds(10)
   while ((Get-Date) -lt $deadline) {
     Start-Sleep -Milliseconds 250
-    $alive = @(Get-Process -Name javaw -ErrorAction SilentlyContinue | Where-Object { $result.beforePids -notcontains $_.Id })
+    $alive = @(Get-PackagedJava)
     if ($alive.Count -eq 0) { break }
   }
-  $leftover = @(Get-Process -Name javaw -ErrorAction SilentlyContinue | Where-Object { $result.beforePids -notcontains $_.Id })
-  foreach ($process in $leftover) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+  $leftover = @(Get-PackagedJava)
+  foreach ($process in $leftover) { Stop-Process -InputObject $process -Force -ErrorAction SilentlyContinue }
   if ($leftover.Count -gt 0) {
     Start-Sleep -Milliseconds 500
-    $leftover = @(Get-Process -Name javaw -ErrorAction SilentlyContinue | Where-Object { $result.beforePids -notcontains $_.Id })
+    $leftover = @(Get-PackagedJava)
   }
   $result.remainingPids = @($leftover | ForEach-Object { $_.Id })
 } catch {
