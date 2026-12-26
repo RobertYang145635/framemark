@@ -5,15 +5,24 @@
 FrameMark 把照片装进「相机边框」：厂商字标、机型 / 曝光参数 / 拍摄时间按模板排版，可再叠加自定义文字、图片水印与 Logo，导出 JPEG / PNG / WebP。照片、工程与预设都只留在本机，不上传。
 
 [![License MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-31634F)](LICENSE)
-![Release](https://img.shields.io/github/v/release/RobertYang145635/framemark?include_prereleases&color=31634F)
+![Release](https://img.shields.io/github/v/release/RobertYang145635/framemark?color=31634F)
 
-- **平台**：Windows 便携版；Android arm64（8.0+）
+- **平台**：Windows x64 安装包、Android arm64（8.0+）
 - **边框**：7 个内容分类、187 款边框，另有无边框模式（厂商 / 文字 / 白边 / 卡片 / 印象 / 色彩 / 简约）
 - **工作流**：批量、预设、裁切、图片水印、Logo；Ultra HDR 增益图（源文件带增益图时）
 - **技术**：Compose Multiplatform + Kotlin 界面，Rust 渲染与导出
 - **许可** [MITNC-1.0（MIT + NO CLAUDE）](LICENSE)
 
-下载与更新日志见 [Releases](https://github.com/RobertYang145635/framemark/releases)；应用内「关于 → 检查更新」支持直连与国内镜像。
+## 下载 0.9.1 正式版
+
+| 平台 | 安装包直链 | 备用直链 | GitHub |
+| --- | --- | --- | --- |
+| Android 8.0+ · ARM64 | [下载 APK](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) | [备用 APK](https://ghproxy.net/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) | [原始 APK](https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) |
+| Windows x64 | [下载 MSI](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) | [备用 MSI](https://ghproxy.net/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) | [原始 MSI](https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) |
+
+前两列为第三方镜像。文件摘要及迁移方法见 [0.9.1 更新说明](docs/releases/0.9.1.md)。[GitHub Releases](https://github.com/RobertYang145635/framemark/releases) 收录历史版本。
+
+**Android RC60、RC61 用户请保留旧版，用浏览器下载 APK 单独安装。** 旧版与正式版使用不同包名和签名，工程、最近编辑与队列不会自动迁移。在旧版预设中点「导出文件」，再到新版点「导入预设」。Windows 用户先退出旧版，再运行 MSI。
 
 Windows 和 Android 共享部分模型、布局与文字代码；Windows 通过子进程绘制/编码，Android 通过 JNI 原生库调用，成片一致性需要分别验证。
 
@@ -56,7 +65,7 @@ Windows 自由画布的操作方式如下。
 
 ## 验证状态
 
-本轮执行记录位于 `../_research/acceptance-dual-20261101/execution-20261102/`。各结论关联具体源码和工件，历史通过结果不能代替最新版本验收。Windows 真实界面操作仍处于停止状态，命令行渲染与自动测试不计为完整界面通过。尚未正式放行。
+0.9.1 的正式构建通过 1,567 项桌面与共享逻辑测试、42 项打包脚本测试。Android 正式包在 OPPO PGEM10 上从同签名的 RC3 覆盖升级并启动。Windows 检查了 MSI 升级范围、快捷方式、解包文件与程序启动，未在用户系统上安装或卸载 MSI。
 
 [UI 说明](ui/README.md)描述当前调用与本地验证方式；[历史根说明](docs/native-history/README-before-execution-20261102.md)保留整改前的阶段记录，里面的旧计数、路径和构建规则不再作为当前指引。
 

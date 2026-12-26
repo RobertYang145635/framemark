@@ -1,21 +1,21 @@
 {
-  "versionName": "0.9.0-rc61",
-  "versionCode": 60,
-  "channel": "rc",
+  "versionName": "0.9.1",
+  "versionCode": 61,
+  "channel": "stable",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-16T15:35:44Z",
-  "notes": "选择「无边框 · 只加水印」即可保留照片原有比例。直接拖动水印可移动，拉角点等比缩放，双击文字改字。手机上按住水印再用双指可以缩放水印，点图层名称可以切换重叠对象。批量列表和导出队列支持移除记录，手机首页也能清理最近编辑。原图、已导出的成片和工程会保留。",
+  "publishedAt": "2026-12-26T08:19:51Z",
+  "notes": "Android RC60、RC61 请保留旧版，用浏览器打开正式版 APK 直链或扫码单独安装。旧版内更新会提示签名不一致。Windows 可直接升级。修复批量导出、水印缓存、相册重试和画布尺寸显示。",
   "assets": {
     "android": {
-      "url": "https://github.com/RobertYang145635/framemark/releases/download/v0.9.0-rc61/FrameMark-0.9.0-rc61-arm64.apk",
-      "sha256": "16e5cea7331277ada020cf959f278de84e6c0e06a758639b1c470bfd07df32a8",
-      "size": 147650216
+      "url": "https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk",
+      "sha256": "970ed5157dc8f1a4209cfea75a7f8c7d6b22a59daad7aac108a37031228ea7f1",
+      "size": 147790039
     },
     "windows": {
-      "url": "https://github.com/RobertYang145635/framemark/releases/download/v0.9.0-rc61/FrameMark-0.9.0-rc61-win64.msi",
-      "sha256": "59364c16e477e708bde1c3685acd95e14f46558f3bb3f154b1f0d64057d28008",
-      "size": 251276550
+      "url": "https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi",
+      "sha256": "def1d37004066ec0eed2a6dc62cd53137d38ab1598bc06b4f65735261b1ebb2f",
+      "size": 251369735
     }
   },
-  "releasePage": "https://github.com/RobertYang145635/framemark/releases/tag/v0.9.0-rc61"
+  "releasePage": "https://github.com/RobertYang145635/framemark/releases/tag/v0.9.1"
 }
