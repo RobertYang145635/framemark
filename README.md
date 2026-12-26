@@ -17,10 +17,10 @@ FrameMark 把照片装进「相机边框」：厂商字标、机型 / 曝光参�
 
 | 平台 | 安装包直链 | 备用直链 | GitHub |
 | --- | --- | --- | --- |
-| Android 8.0+ · ARM64 | [下载 APK](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) | [备用 APK](https://ghproxy.net/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) | [原始 APK](https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) |
-| Windows x64 | [下载 MSI](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) | [备用 MSI](https://ghproxy.net/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) | [原始 MSI](https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) |
+| Android 8.0+ · ARM64 | [下载 APK](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) | [备用 APK](https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) | [原始 APK](https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) |
+| Windows x64 | [下载 MSI](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) | [备用 MSI](https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) | [原始 MSI](https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) |
 
-前两列为第三方镜像。文件摘要及迁移方法见 [0.9.1 更新说明](docs/releases/0.9.1.md)。[GitHub Releases](https://github.com/RobertYang145635/framemark/releases) 收录历史版本。
+可转发 [Android 下载二维码](docs/releases/0.9.1-android.png) 或 [Windows 下载二维码](docs/releases/0.9.1-windows.png)。前两列为第三方镜像。文件摘要及迁移方法见 [0.9.1 更新说明](docs/releases/0.9.1.md)。[GitHub Releases](https://github.com/RobertYang145635/framemark/releases) 收录历史版本。
 
 **Android RC60、RC61 用户请保留旧版，用浏览器下载 APK 单独安装。** 旧版与正式版使用不同包名和签名，工程、最近编辑与队列不会自动迁移。在旧版预设中点「导出文件」，再到新版点「导入预设」。Windows 用户先退出旧版，再运行 MSI。
 
