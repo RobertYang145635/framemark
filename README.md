@@ -13,16 +13,17 @@ FrameMark 把照片装进「相机边框」：厂商字标、机型 / 曝光参�
 - **技术**：Compose Multiplatform + Kotlin 界面，Rust 渲染与导出
 - **许可** [MITNC-1.0（MIT + NO CLAUDE）](LICENSE)
 
-## 下载 0.9.1 正式版
+## 下载 0.9.2 正式版
 
-| 平台 | 安装包直链 | 备用直链 | GitHub |
-| --- | --- | --- | --- |
-| Android 8.0+ · ARM64 | [下载 APK](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) | [备用 APK](https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) | [原始 APK](https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-arm64.apk) |
-| Windows x64 | [下载 MSI](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) | [备用 MSI](https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) | [原始 MSI](https://github.com/RobertYang145635/framemark/releases/download/v0.9.1/FrameMark-0.9.1-win64.msi) |
+**Android RC60、RC61 请先保留旧版，覆盖安装 RC62 迁移版，并保存本机备份。** 在 0.9.2 正式版的「设置 → 备份与迁移」中选择 ZIP，核对后再切换。检查照片、预设、水印和批量记录都完整后，再决定是否卸载迁移版。[查看迁移步骤](docs/releases/0.9.0-rc62.md)
 
-可转发 [Android 下载二维码](docs/releases/0.9.1-android.png) 或 [Windows 下载二维码](docs/releases/0.9.1-windows.png)。前两列为第三方镜像。文件摘要及迁移方法见 [0.9.1 更新说明](docs/releases/0.9.1.md)。[GitHub Releases](https://github.com/RobertYang145635/framemark/releases) 收录历史版本。
+| 平台 | 安装包直链 | 备用线路 | GitHub | 扫码 |
+| --- | --- | --- | --- | --- |
+| Android 8.0+ · ARM64 | [下载 APK](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-arm64.apk) | [备用 APK](https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-arm64.apk) | [原始 APK](https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-arm64.apk) | [二维码](docs/releases/0.9.2-android.png) |
+| Windows x64 | [下载 MSI](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-win64.msi) | [备用 MSI](https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-win64.msi) | [原始 MSI](https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-win64.msi) | [二维码](docs/releases/0.9.2-windows.png) |
+| Android RC60 / RC61 迁移专用 | [下载 APK](https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.0-rc62/FrameMark-0.9.0-rc62-arm64.apk) | [备用 APK](https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.0-rc62/FrameMark-0.9.0-rc62-arm64.apk) | [原始 APK](https://github.com/RobertYang145635/framemark/releases/download/v0.9.0-rc62/FrameMark-0.9.0-rc62-arm64.apk) | [二维码](docs/releases/0.9.0-rc62-android.png) |
 
-**Android RC60、RC61 用户请保留旧版，用浏览器下载 APK 单独安装。** 旧版与正式版使用不同包名和签名，工程、最近编辑与队列不会自动迁移。在旧版预设中点「导出文件」，再到新版点「导入预设」。Windows 用户先退出旧版，再运行 MSI。
+0.9.1 用户请手动下载上方正式版安装包，本次可直接覆盖升级。Windows 用户先退出旧版，再运行 MSI。下载直链和备用线路均使用第三方镜像。文件 SHA-256 见 [0.9.2 更新说明](docs/releases/0.9.2.md) 和 [RC62 迁移说明](docs/releases/0.9.0-rc62.md)。[历史版本](https://github.com/RobertYang145635/framemark/releases)
 
 Windows 和 Android 共享部分模型、布局与文字代码；Windows 通过子进程绘制/编码，Android 通过 JNI 原生库调用，成片一致性需要分别验证。
 

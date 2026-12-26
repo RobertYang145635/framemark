@@ -1,0 +1,21 @@
+{
+  "versionName": "0.9.2",
+  "versionCode": 63,
+  "channel": "stable",
+  "minSupportedVersionCode": 0,
+  "publishedAt": "2026-12-26T10:30:11Z",
+  "notes": "Android 支持备份与迁移，确认后切换工程，可切回原工程。修复应用预设时自由画布图层丢失的问题。",
+  "assets": {
+    "android": {
+      "url": "https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-arm64.apk",
+      "sha256": "09584db044a7c9066f9f7b44ee0c7f7abec3fe1c1cd9a7f22b58f57fb6eacad3",
+      "size": 147839247
+    },
+    "windows": {
+      "url": "https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-win64.msi",
+      "sha256": "43d83b5fb4b9b62877a669aa607780d4874d941455d389625d4141ed30e9965e",
+      "size": 251373981
+    }
+  },
+  "releasePage": "https://github.com/RobertYang145635/framemark/releases/tag/v0.9.2"
+}
