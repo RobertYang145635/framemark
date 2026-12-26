@@ -1,12 +1,7 @@
 package com.framemark.native.userlogo
 
 import com.framemark.native.product.readFileBytesBounded
-import com.framemark.native.workflow.PhotoMetadata
-import com.framemark.native.workflow.UserLogo
-import com.framemark.native.workflow.UserLogoAsset
-import com.framemark.native.workflow.UserLogoImportStatus
-import com.framemark.native.workflow.UserLogoLibrary
-import com.framemark.native.workflow.UserLogoRepository
+import com.framemark.native.engine.PhotoMetadata
 import com.framemark.native.engine.RuntimePaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex

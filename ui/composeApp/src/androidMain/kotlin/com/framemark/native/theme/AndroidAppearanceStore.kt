@@ -1,7 +1,5 @@
 package com.framemark.native.theme
 
-import android.content.Context
-import com.framemark.native.workflow.AndroidWorkflowPlatform
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -57,9 +55,5 @@ class AndroidAppearanceStore(dataDir: String) : AppearanceStore {
 
     companion object {
         const val TEMP_SUFFIX = ".tmp"
-
-        /** Same directory rule as the other Android documents. */
-        fun forContext(context: Context): AndroidAppearanceStore =
-            AndroidAppearanceStore(AndroidWorkflowPlatform(context).dataDir)
     }
 }

@@ -5,7 +5,7 @@ import com.framemark.native.product.PhotoOrientation
 import com.framemark.native.shell.phone.cropApplies
 import com.framemark.native.shell.phone.cropFrameBounds
 import com.framemark.native.shell.phone.cropStageFrame
-import com.framemark.native.workflow.ImageRect
+import com.framemark.native.engine.contract.ImageRect
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

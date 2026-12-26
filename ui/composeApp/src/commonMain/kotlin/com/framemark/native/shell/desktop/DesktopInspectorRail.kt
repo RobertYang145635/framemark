@@ -69,7 +69,7 @@ import com.framemark.native.theme.FmRhythm
 import com.framemark.native.theme.FmSpacing
 import com.framemark.native.theme.FmType
 import com.framemark.native.theme.columnRule
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import kotlin.math.roundToInt
 
 /**

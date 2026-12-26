@@ -3,7 +3,7 @@ package com.framemark.native.shell.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryCardGroup
 import com.framemark.native.library.LibraryIndex
 import com.framemark.native.library.LibraryIndexView

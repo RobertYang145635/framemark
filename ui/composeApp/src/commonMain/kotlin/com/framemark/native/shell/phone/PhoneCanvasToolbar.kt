@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.framemark.native.inspector.BrandLogoPicker
-import com.framemark.native.inspector.LogoBrandCatalog
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.catalog.logo.LogoBrandCatalog
+import com.framemark.native.ui.preview.LibraryPreviewLoader
 import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.Base64Codec
 import com.framemark.native.product.PhotoOrientation

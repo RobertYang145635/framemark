@@ -1,5 +1,7 @@
 package com.framemark.native.library
 
+import com.framemark.native.catalog.model.LibraryCard
+
 /**
  * 新边框库（桌面左栏、手机边框底板）的数据层：把一份 [LibrarySnapshot] 编成有序、可查的索引。
  *

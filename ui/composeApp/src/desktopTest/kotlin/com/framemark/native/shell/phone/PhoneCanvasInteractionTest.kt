@@ -22,7 +22,7 @@ import com.framemark.native.product.WatermarkAsset
 import com.framemark.native.shell.canvas.CanvasCorner
 import com.framemark.native.shell.canvas.CanvasEditor
 import com.framemark.native.shell.canvas.CanvasShape
-import com.framemark.native.workflow.ImageRect
+import com.framemark.native.engine.contract.ImageRect
 import com.framemark.native.workflow.WatermarkSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals

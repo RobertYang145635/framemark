@@ -1,5 +1,8 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.ImageRect
+import com.framemark.native.engine.contract.OverlaySpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

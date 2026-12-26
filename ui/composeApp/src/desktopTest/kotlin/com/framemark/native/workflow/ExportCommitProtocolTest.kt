@@ -1,5 +1,13 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.EngineFailure
+import com.framemark.native.engine.contract.NativeImage
+import com.framemark.native.engine.contract.NativeRenderApi
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.engine.contract.SampleFormat
+import com.framemark.native.product.GalleryPublication
+import com.framemark.native.product.GalleryStatus
 import com.framemark.native.product.BatchJob
 import com.framemark.native.product.BatchJobStatus
 import com.framemark.native.product.BatchQueue
@@ -39,10 +47,10 @@ class ExportCommitProtocolTest {
             }
             return NativeImage(target.path, 1, 1, 1)
         }
-        override suspend fun exportCommitted(path: String): String? {
+        override suspend fun exportCommitted(path: String, previous: GalleryPublication?): GalleryPublication {
             check(File(path).readBytes().contentEquals(byteArrayOf(1, 2, 3, 4)))
             published.incrementAndGet()
-            return "publication verified"
+            return GalleryPublication(GalleryStatus.Published, "content://test/image")
         }
     }
 
@@ -95,6 +103,22 @@ class ExportCommitProtocolTest {
         assertTrue(results.all { it.fileName.startsWith("中文 照片-2") && File(it.path).length() == 4L })
         assertEquals(2, renderer.published.get())
         assertEquals(2, File(platform.exportDir).listFiles().orEmpty().size)
+    }
+
+    @Test fun singleExportRetryConfirmsOriginalBytesBeforePublishing() = withPlatform { platform, _ ->
+        val renderer = Renderer()
+        WorkflowEnv.nativeRender = renderer
+        val result = runBlocking {
+            NativeEngine.exportCard("card", "边框", null, ProductSettings(format = ExportFormat.Png),
+                DesignSnapshot("card", null, emptyMap(), emptyMap()))
+        }
+        assertEquals(platform.fileFingerprint(result.path), result.outputSha256)
+        assertEquals(1, renderer.published.get())
+        val failed = result.copy(gallery = GalleryPublication(GalleryStatus.Failed))
+        assertTrue(runBlocking { failed.retryPublication(platform, renderer) }?.published == true)
+        File(result.path).writeBytes(byteArrayOf(4, 3, 2, 1))
+        assertEquals(null, runBlocking { failed.retryPublication(platform, renderer) })
+        assertEquals(2, renderer.published.get())
     }
 
     @Test fun recoveryRequiresMatchingReceiptBytesAndTaskInputs() = withPlatform { platform, directory ->

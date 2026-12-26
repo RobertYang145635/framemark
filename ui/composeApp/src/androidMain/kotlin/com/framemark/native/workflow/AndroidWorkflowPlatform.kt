@@ -1,5 +1,6 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.SampleFormat
 import android.content.Context
 import android.content.Intent
 import android.content.ClipData
@@ -123,14 +124,17 @@ class AndroidWorkflowPlatform(private val context: Context) : WorkflowPlatform {
         FileProvider.getUriForFile(context, "${context.packageName}.exports", snapshot)
     }.getOrNull()
 
+    override fun exportScratchStem(finalPath: String): String =
+        AndroidExportScratch.newStem(context.cacheDir)
+
     override fun commitExport(temporaryPath: String, finalPath: String): Boolean {
         val temporary = File(temporaryPath).canonicalFile
         val target = File(finalPath).canonicalFile
         require(temporary != target && temporary.isFile && temporary.length() > 0) { "导出临时文件无效" }
-        target.parentFile?.mkdirs()
+        val pending = AndroidExportScratch.newPending(requireNotNull(target.parentFile))
         var created = false
         try {
-            java.nio.channels.FileChannel.open(target.toPath(), java.nio.file.StandardOpenOption.CREATE_NEW,
+            java.nio.channels.FileChannel.open(pending.toPath(), java.nio.file.StandardOpenOption.CREATE_NEW,
                 java.nio.file.StandardOpenOption.WRITE).use { output ->
                 created = true
                 temporary.inputStream().use { input ->
@@ -157,14 +161,12 @@ class AndroidWorkflowPlatform(private val context: Context) : WorkflowPlatform {
                         }
                     }
                 }
+                check(output.size() == temporary.length() && output.size() > 0) { "导出文件写入不完整" }
                 output.force(true)
             }
-            return true
-        } catch (_: java.nio.file.FileAlreadyExistsException) {
-            return false
-        } catch (failure: Throwable) {
-            if (created) target.delete()
-            throw failure
+            return AndroidExportScratch.publish(pending, target)
+        } finally {
+            if (created) pending.delete()
         }
     }
 

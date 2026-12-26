@@ -7,6 +7,10 @@
   `ui/gradle/wrapper/gradle-wrapper.properties`，其中 `distributionUrl` 固定为 **Gradle 8.14.3**
   （`gradle-8.14.3-all.zip`）；请用本机同版本 Gradle 执行，不要假设包内有 wrapper 脚本。
 
+## 项目许可
+
+完整包与瘦身包都要保留根目录的 [LICENSE](LICENSE)（MITNC-1.0）。Gradle 从这份文件生成桌面和 Android 资源 `licenses/FrameMark.txt`，Windows 便携包的根目录另附同一份 `LICENSE`。第三方依赖与素材适用各自的许可。
+
 ## 包内两种形态
 
 - `FrameMark-<版本>-source.zip`（完整包）：包含全部构建输入，可直接构建两端。

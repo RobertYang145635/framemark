@@ -1,4 +1,4 @@
-package com.framemark.native.workflow
+package com.framemark.native.workflow.batch
 
 import com.framemark.native.product.BatchJob
 import com.framemark.native.product.BatchJobStatus

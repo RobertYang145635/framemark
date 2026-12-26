@@ -1,10 +1,16 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.PhotoMetadata
+import com.framemark.native.engine.contract.EngineFailure
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.workflow.batch.SubmitReport
+import com.framemark.native.workflow.batch.UndesignedPhoto
+import com.framemark.native.workflow.batch.batchPreflight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.inspector.ControlType
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.ControlType
 import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.BatchJob
 import com.framemark.native.product.BatchJobError
@@ -18,7 +24,7 @@ import com.framemark.native.product.resolvePhoto
 import com.framemark.native.product.PhotoRef
 import com.framemark.native.product.ProjectPreset
 import com.framemark.native.product.Project
-import com.framemark.native.product.SubmitOutcome
+import com.framemark.native.workflow.batch.BatchSession
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.readFileBytesBounded
 import com.framemark.native.product.SessionStore
@@ -26,8 +32,8 @@ import com.framemark.native.product.StoreResult
 import com.framemark.native.product.valueOrNull
 import com.framemark.native.product.WatermarkAsset
 import com.framemark.native.product.ProjectWatermarkSpec
-import com.framemark.native.product.toDesignSnapshot
-import com.framemark.native.product.toOverlaySpec
+import com.framemark.native.engine.toDesignSnapshot
+import com.framemark.native.engine.toOverlaySpec
 import com.framemark.native.engine.PhotoSizes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -114,8 +120,14 @@ class DesktopProjectController(
     override var batchLastSubmit by mutableStateOf<SubmitReport?>(null)
         private set
 
-    private var batchQueue = BatchQueue()
-    private var batchCancelRequested = false
+    private val batchQueue: BatchQueue get() = BatchQueue(batchJobs)
+    private val batchSession = BatchSession(
+        store = store,
+        recover = { recoverBatchQueue(it, WorkflowEnv.platform, clock()) },
+        publish = { batchJobs = it.jobs },
+        onFailure = { batchError = it },
+    )
+    @Volatile private var batchCancelRequested = false
     private var legacyBatchJobs: List<BatchJob>? = null
 
     override val batchDone: Int get() = batchJobs.count { it.status == BatchJobStatus.Done }
@@ -124,13 +136,11 @@ class DesktopProjectController(
     private var presetsLoaded = false
     private var presetLoadFailed = false
     private var presetLoadFailure: String? = null
-    private var batchLoaded = false
 
     private var saveJob: Job? = null
     private val projectSaveLock = Any()
 
     private val thumbnailCache = HashMap<String, ByteArray?>()
-    private val overlayFiles = HashMap<String, File>()
 
     override val photos: List<PhotoRef> get() = project.photos
     override val activePhoto: PhotoRef? get() = project.activePhoto
@@ -486,14 +496,16 @@ class DesktopProjectController(
         return spec.toOverlaySpec(file.path, aspect)
     }
 
-    private fun materialize(asset: WatermarkAsset): File {
+    @Synchronized
+    private fun materialize(asset: WatermarkAsset, verifyCache: Boolean = false): File {
         val dir = File(dataDir, "overlays").apply { mkdirs() }
         val file = File(dir, "${asset.sha256.lowercase()}.png")
-        overlayFiles[asset.sha256]?.let { if (it.isFile && it.length() == asset.bytes.size.toLong()) return it }
-        if (!file.isFile || file.length() != asset.bytes.size.toLong()) {
-            file.writeBytes(asset.bytes)
+        val reusable = if (verifyCache) {
+            WorkflowEnv.platform?.let { matchesCommittedFile(it, file.path, asset.byteSize.toLong(), asset.sha256) } == true
+        } else {
+            file.isFile && file.length() == asset.byteSize.toLong()
         }
-        overlayFiles[asset.sha256] = file
+        if (!reusable) file.writeBytes(asset.bytes)
         return file
     }
 
@@ -768,67 +780,24 @@ class DesktopProjectController(
 
     override fun migrateLegacyBatch(): Int {
         val legacy = legacyBatchJobs ?: return 0
-        loadBatch()
-        val merged = batchQueue
-        val added = legacy.count { candidate -> merged.jobs.none { it.idempotencyKey == candidate.idempotencyKey } }
-        val next = BatchQueue(merged.jobs + legacy.filter { candidate ->
-            merged.jobs.none { it.idempotencyKey == candidate.idempotencyKey }
-        })
-        batchQueue = next
-        batchJobs = next.jobs
-        if (!persistBatch()) return 0
-        return when (val reread = store.loadBatch()) {
-            is StoreResult.Ok -> {
-                if (reread.value.recoverAfterRestart().jobs.map { it.idempotencyKey } !=
-                    next.jobs.map { it.idempotencyKey }
-                ) {
-                    batchError = "批量队列迁移后重读不一致"
-                    0
-                } else {
-                    legacyBatchJobs = null
-                    FmLog.info("FM_BATCH_MIGRATED") { "count=$added total=${next.jobs.size}" }
-                    added
-                }
-            }
-            is StoreResult.Failed -> {
-                batchError = "${reread.error.code} 批量队列迁移后无法重读"
-                0
-            }
-            StoreResult.Missing -> {
-                batchError = "FM-E-IO-003 批量队列迁移后文档不存在"
-                0
-            }
-        }
+        if (!batchSession.migrateLegacy(legacy)) return 0
+        legacyBatchJobs = null
+        batchError = null
+        FmLog.info("FM_BATCH_MIGRATED") { "count=${legacy.size} total=${batchJobs.size}" }
+        return legacy.size
     }
 
-    // ---- batch -------------------------------------------------------------
-
     override fun loadBatch() {
-        if (batchLoaded) return
-        batchLoaded = true
-        when (val result = store.loadBatch()) {
-            is StoreResult.Ok -> {
-                batchQueue = recoverBatchQueue(result.value, WorkflowEnv.platform, clock())
-                batchJobs = batchQueue.jobs
-                val rebuildCount = batchQueue.jobs.count { it.requiresRebuild && it.status == BatchJobStatus.Queued }
-                if (rebuildCount > 0) {
-                    batchError = "$rebuildCount 条旧队列任务缺少稳定序号或输出目录；请移除后重新加入，不会猜测原设置。"
-                }
-                if (batchQueue.jobs.isNotEmpty()) persistBatch()
-            }
-            StoreResult.Missing -> {
-                batchQueue = BatchQueue()
-                batchJobs = emptyList()
-                adoptLegacyBatch()
-            }
-            is StoreResult.Failed -> {
-                batchError = "${result.error.code} ${result.error.message}"
-                adoptLegacyBatch()
-            }
+        if (batchRunning) return
+        if (batchSession.load(retryRead = true)) {
+            legacyBatchJobs = null
+            val rebuild = batchJobs.count { it.requiresRebuild && it.status == BatchJobStatus.Queued }
+            batchError = if (rebuild > 0) "$rebuild 条旧队列任务缺少稳定序号或输出目录；请移除后重新加入，不会猜测原设置。" else null
+        } else {
+            adoptLegacyBatch()
         }
         FmLog.info("FM_PRODUCT_BATCH_LOADED") {
-            "items=${batchJobs.size} " +
-                "pending=${batchQueue.jobs.count { it.status == BatchJobStatus.Queued }} " +
+            "items=${batchJobs.size} pending=${batchJobs.count { it.status == BatchJobStatus.Queued }} " +
                 "legacyPending=${legacyBatchJobs != null}"
         }
     }
@@ -841,12 +810,10 @@ class DesktopProjectController(
         legacyBatchJobs?.let { batchJobs = it }
     }
 
-    override fun enqueueBatch(photoIds: List<String>): Int {
-        loadBatch()
-        var added = 0
-        var duplicates = 0
+    override fun enqueueBatch(photoIds: List<String>, replaceDoneIds: Set<String>): Int {
+        val project = this.project
+        val jobs = mutableListOf<BatchJob>()
         val rejected = mutableListOf<Pair<String, String>>()
-        val addedIds = mutableListOf<String>()
         val platform = WorkflowEnv.platform
         if (platform == null) {
             batchError = "存储不可用，无法固定批量导出目录"
@@ -855,7 +822,7 @@ class DesktopProjectController(
             batchLastSubmit = SubmitReport(
                 added = 0,
                 duplicates = 0,
-                rejected = listOf("<全部>" to "存储不可用"),
+                rejected = photoIds.map { it to "存储不可用" },
                 selected = photoIds.size,
                 undesigned = 0,
             )
@@ -885,7 +852,7 @@ class DesktopProjectController(
             }
             val photoIndex = project.photos.indexOfFirst { it.id == photo.id } + 1
             val exportSettings = project.exportSettings.copy(quality = platform.preferredJpegQuality())
-            val job = BatchJob.forPhoto(
+            jobs += BatchJob.forPhoto(
                 id = "job-${UUID.randomUUID().toString().take(8)}",
                 photoPath = photo.path,
                 photoFingerprint = photo.fingerprint,
@@ -897,38 +864,19 @@ class DesktopProjectController(
                 outputDirectory = platform.exportDir,
                 capturedAt = photo.capturedAt,
             )
-            val current = BatchQueue(batchQueue.jobs.filterNot { old ->
-                old.status == BatchJobStatus.Done && old.outputDirectory == job.outputDirectory &&
-                    old.idempotencyKey == job.idempotencyKey && old.outputPath?.let { File(it).isFile } != true
-            })
-            when (val outcome = current.submit(job)) {
-                is SubmitOutcome.Added -> {
-                    batchQueue = outcome.queue
-                    added++
-                    addedIds += outcome.jobId
-                }
-                is SubmitOutcome.Duplicate -> {
-                    duplicates++
-                    FmLog.info("FM_PRODUCT_BATCH_DUPLICATE") { "photo=${photo.displayName} existing=${outcome.existingId}" }
-                }
-            }
         }
-        batchJobs = batchQueue.jobs
-        if (added > 0) persistBatch()
-        batchLastSubmit = SubmitReport(
-            added = added,
-            duplicates = duplicates,
-            rejected = rejected.toList(),
-            selected = photoIds.size,
-            undesigned = preflight.undesigned.size,
-            addedIds = addedIds.toList(),
-        )
+        val report = batchSession.submit(
+            jobs, photoIds.size, preflight.undesigned.size, rejected, replaceDoneIds,
+        ) { File(it).isFile }
+        if (report.added > 0) batchError = null
+        batchLastSubmit = report
+        if (report.duplicates > 0) FmLog.info("FM_PRODUCT_BATCH_DUPLICATE") { "count=${report.duplicates}" }
         FmLog.info("FM_PRODUCT_BATCH_ENQUEUED") {
-            "selected=${photoIds.size} added=$added duplicate=$duplicates " +
-                "undesigned=${preflight.undesigned.size} rejected=${rejected.size} " +
-                "reconciled=${batchLastSubmit?.reconciled} total=${batchJobs.size}"
+            "selected=${photoIds.size} added=${report.added} duplicate=${report.duplicates} " +
+                "undesigned=${report.undesigned} rejected=${report.rejected.size} " +
+                "reconciled=${report.reconciled} total=${batchJobs.size}"
         }
-        return added
+        return report.added
     }
 
     override fun cancelBatch() {
@@ -937,16 +885,17 @@ class DesktopProjectController(
         FmLog.info("FM_PRODUCT_BATCH_CANCEL") { "done=$batchDone" }
     }
 
-    override fun retryBatch(id: String) {
-        if (batchQueue.job(id)?.requiresRebuild == true) {
+    override fun retryBatchJobs(ids: Set<String>): Int {
+        if (batchJobs.any { it.id in ids && it.requiresRebuild }) {
             batchError = "旧队列任务缺少稳定序号或输出目录；请移除后重新加入。"
-            return
+            return 0
         }
-        batchQueue = batchQueue.retry(id, clock())
-        batchJobs = batchQueue.jobs
-        batchError = null
-        persistBatch()
-        FmLog.info("FM_PRODUCT_BATCH_RETRY") { "id=$id" }
+        val committed = batchSession.retry(ids)
+        if (committed > 0) {
+            batchError = null
+            FmLog.info("FM_PRODUCT_BATCH_RETRY") { "ids=$ids count=$committed" }
+        }
+        return committed
     }
 
     override fun hideBatchPhoto(id: String?) {
@@ -961,22 +910,11 @@ class DesktopProjectController(
     }
 
     override fun clearSettledBatch() {
-        if (batchRunning) return
-        val before = batchQueue
-        batchQueue = BatchQueue(before.jobs.filter { it.status == BatchJobStatus.Queued || it.status == BatchJobStatus.Running })
-        if (!persistBatch()) batchQueue = before
-        batchJobs = batchQueue.jobs
-        batchLastSubmit = null
+        if (!batchRunning && batchSession.clearSettled()) batchLastSubmit = null
     }
 
     override fun removeBatchJob(id: String) {
-        if (batchRunning) return
-        val before = batchQueue
-        if (batchQueue.jobs.none { it.id == id }) return
-        batchQueue = BatchQueue(batchQueue.jobs.filterNot { it.id == id && it.status != BatchJobStatus.Running })
-        if (!persistBatch()) batchQueue = before
-        batchJobs = batchQueue.jobs
-        batchLastSubmit = null
+        if (!batchRunning && batchSession.remove(id)) batchLastSubmit = null
     }
 
     /**
@@ -985,37 +923,23 @@ class DesktopProjectController(
      * [recoverAfterRestart] puts back in the queue on the next launch.
      */
     override suspend fun runBatch(onProgress: (() -> Unit)?) {
-        if (batchRunning) return
-        loadBatch()
-        batchRunning = true
-        batchCancelRequested = false
-        batchError = null
+        synchronized(this) {
+            if (batchRunning || !batchSession.load()) return
+            batchRunning = true
+            batchCancelRequested = false
+            batchError = null
+        }
         try {
             while (true) {
                 if (batchCancelRequested) {
-                    batchQueue = BatchQueue(
-                        batchQueue.jobs.map {
-                            if (it.status == BatchJobStatus.Queued) it.copy(status = BatchJobStatus.Cancelled) else it
-                        },
-                    )
-                    batchJobs = batchQueue.jobs
-                    persistBatch()
+                    batchSession.cancelPending()
                     break
                 }
-                val queued = batchQueue.jobs.firstOrNull {
-                    it.status == BatchJobStatus.Queued && !it.requiresRebuild
-                }
+                val queued = batchSession.claimNext(clock())
                 if (queued == null) {
                     if (batchQueue.jobs.any { it.status == BatchJobStatus.Queued && it.requiresRebuild }) {
                         batchError = "旧队列任务缺少稳定序号或输出目录；请移除后重新加入。"
                     }
-                    break
-                }
-                batchQueue = batchQueue.claim(queued.id, clock())
-                batchJobs = batchQueue.jobs
-                if (!persistBatch()) {
-                    batchQueue = recoverBatchQueue(batchQueue, WorkflowEnv.platform, clock())
-                    batchJobs = batchQueue.jobs
                     break
                 }
                 onProgress?.invoke()
@@ -1026,9 +950,7 @@ class DesktopProjectController(
                 } catch (c: CancellationException) {
                     // A cancelled run is not a failed export: the row goes back to
                     // the queue so the next launch (or press of 开始导出) resumes it.
-                    batchQueue = recoverBatchQueue(batchQueue, WorkflowEnv.platform, clock())
-                    batchJobs = batchQueue.jobs
-                    persistBatch()
+                    batchSession.reconcileStoppedWorkers()
                     FmLog.info("FM_PRODUCT_BATCH_INTERRUPTED") { "id=${queued.id} photo=${queued.displayName} back_to_queue=true" }
                     throw c
                 } catch (t: Throwable) {
@@ -1038,13 +960,14 @@ class DesktopProjectController(
                         ?: t::class.simpleName
                         ?: "export failed"
                 }
-                batchQueue = if (failure == null && produced != null) {
-                    batchQueue.complete(queued.id, produced.path, clock())
-                } else {
-                    batchQueue.fail(queued.id, BatchJobError("FM-E-EXPORT-001", failure ?: "导出失败"), clock())
+                val persisted = batchSession.change { queue ->
+                    if (failure == null && produced != null) {
+                        queue.complete(queued.id, produced.path, clock())
+                    } else {
+                        queue.fail(queued.id, BatchJobError("FM-E-EXPORT-001", failure ?: "导出失败"), clock())
+                    }
                 }
-                batchJobs = batchQueue.jobs
-                if (!persistBatch()) break
+                if (!persisted) break
                 onProgress?.invoke()
                 FmLog.info("FM_PRODUCT_BATCH_ITEM") {
                     "id=${queued.id} photo=${queued.displayName} " +
@@ -1052,7 +975,11 @@ class DesktopProjectController(
                 }
             }
         } finally {
-            batchRunning = false
+            try {
+                batchSession.reconcileStoppedWorkers()
+            } finally {
+                batchRunning = false
+            }
         }
         FmLog.info("FM_PRODUCT_BATCH_SETTLED") { "done=$batchDone failed=$batchFailed cancelled=${batchQueue.cancelledCount}" }
     }
@@ -1063,8 +990,7 @@ class DesktopProjectController(
      * the in-flight export, so the work outlives the surface that started it.
      */
     override fun startBatch() {
-        loadBatch()
-        if (batchRunning) return
+        if (batchRunning || !batchSession.load()) return
         scope.launch { runCatching { runBatch() } }
     }
 
@@ -1097,53 +1023,20 @@ class DesktopProjectController(
             capturedAt = job.capturedAt,
             outputDirectory = job.outputDirectory,
             onOutputPrepared = { path, size, sha ->
-                persistPreparedBatchOutput(job.id, path, size, sha, job.outputReceiptKey)
+                batchSession.prepare(job, path, size, sha)
             },
         )
-    }
-
-    private fun persistPreparedBatchOutput(
-        jobId: String,
-        path: String,
-        size: Long,
-        sha256: String,
-        expectedReceiptKey: String,
-    ): Boolean {
-        val before = batchQueue
-        val current = before.job(jobId) ?: return false
-        if (current.status != BatchJobStatus.Running || current.outputReceiptKey != expectedReceiptKey) return false
-        val next = before.update(jobId) { running ->
-            running.copy(
-                preparedOutputPath = path,
-                preparedOutputBytes = size,
-                preparedOutputSha256 = sha256,
-                preparedInputKey = running.outputReceiptKey,
-            )
-        }
-        if (next == before) return false
-        batchQueue = next
-        batchJobs = next.jobs
-        if (persistBatch()) return true
-        batchQueue = before
-        batchJobs = before.jobs
-        return false
     }
 
     /** Engine overlay for a queued job, built from the job's own watermark bytes. */
     private fun BatchJob.overlaySpec(): OverlaySpec? {
         val spec = overlay ?: return null
-        val file = materialize(spec.asset)
+        val file = materialize(spec.asset, verifyCache = attempts > 1)
+        if (!WorkflowEnv.platform?.fileFingerprint(file.path).equals(spec.asset.sha256, ignoreCase = true)) {
+            throw EngineFailure("FM-E-IO-003", "水印素材校验失败，已停止导出")
+        }
         val aspect = spec.photoAspect.takeIf { it.isFinite() && it > 0.01f } ?: 1.5f
         return spec.toOverlaySpec(file.path, aspect)
-    }
-
-    private fun persistBatch(): Boolean = when (store.saveBatch(batchQueue)) {
-        is StoreResult.Ok -> true
-        is StoreResult.Failed -> {
-            batchError = "批量队列没有写入磁盘"
-            false
-        }
-        StoreResult.Missing -> false
     }
 
     override fun revealInFolder(path: String): String? = WorkflowEnv.platform?.revealInFolder(path)

@@ -1,9 +1,15 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.EngineFailure
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.workflow.batch.BatchPreflight
+import com.framemark.native.workflow.batch.SubmitReport
+import com.framemark.native.workflow.batch.UndesignedPhoto
+import com.framemark.native.workflow.batch.batchPreflight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.framemark.native.inspector.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorCardModel
 import com.framemark.native.product.BatchJob
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.PhotoDesign
@@ -193,7 +199,7 @@ interface ProjectHolder {
     fun preflightBatch(photoIds: List<String>): BatchPreflight = project.batchPreflight(photoIds)
 
     /** Queues one job per photo with that photo's own design + watermark. Returns the count added. */
-    fun enqueueBatch(photoIds: List<String>): Int
+    fun enqueueBatch(photoIds: List<String>, replaceDoneIds: Set<String> = emptySet()): Int
 
     /** Foreground serial export; returns when the queue settles or is cancelled. */
     suspend fun runBatch(onProgress: (() -> Unit)? = null)
@@ -205,7 +211,8 @@ interface ProjectHolder {
      */
     fun startBatch()
     fun cancelBatch()
-    fun retryBatch(id: String)
+    fun retryBatch(id: String) { retryBatchJobs(setOf(id)) }
+    fun retryBatchJobs(ids: Set<String>): Int
     fun clearSettledBatch() {
         if (!batchRunning) batchJobs.filter { it.status in setOf(
             com.framemark.native.product.BatchJobStatus.Done, com.framemark.native.product.BatchJobStatus.Failed,
@@ -289,11 +296,11 @@ class InMemoryProjectHolder : ProjectHolder {
     override val batchDone: Int = 0
     override val batchFailed: Int = 0
     override fun loadBatch() = Unit
-    override fun enqueueBatch(photoIds: List<String>): Int = 0
+    override fun enqueueBatch(photoIds: List<String>, replaceDoneIds: Set<String>): Int = 0
     override suspend fun runBatch(onProgress: (() -> Unit)?) = Unit
     override fun startBatch() = Unit
     override fun cancelBatch() = Unit
-    override fun retryBatch(id: String) = Unit
+    override fun retryBatchJobs(ids: Set<String>): Int = 0
     override fun removeBatchJob(id: String) = Unit
     override fun revealInFolder(path: String): String? = "当前平台不支持打开所在目录"
 }

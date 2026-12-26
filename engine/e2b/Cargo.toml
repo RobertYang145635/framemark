@@ -3,6 +3,7 @@ name = "fm-e2b"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license-file = "../../LICENSE"
 description = "E2b: native IR renderer for liquid-glass + vivo styles (E2a gaps ported)"
 
 # Own workspace root, like T1c/E2a; the T0 crate is untouched.

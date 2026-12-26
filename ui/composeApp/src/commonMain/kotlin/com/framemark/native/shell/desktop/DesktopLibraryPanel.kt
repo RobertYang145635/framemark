@@ -56,11 +56,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryCardGroup
 import com.framemark.native.library.LibraryCategory
 import com.framemark.native.library.LibraryIndex
-import com.framemark.native.library.PreviewDiagnostics
+import com.framemark.native.ui.preview.PreviewDiagnostics
 import com.framemark.native.product.ProjectPreset
 import com.framemark.native.shell.FmEmptyState
 import com.framemark.native.theme.FmElevation

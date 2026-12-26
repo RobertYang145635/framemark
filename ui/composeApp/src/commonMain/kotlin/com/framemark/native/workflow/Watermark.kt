@@ -1,5 +1,6 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.OverlaySpec
 import com.framemark.native.product.FmLog
 import com.framemark.native.product.OverlayRect
 import com.framemark.native.product.WatermarkGeometry

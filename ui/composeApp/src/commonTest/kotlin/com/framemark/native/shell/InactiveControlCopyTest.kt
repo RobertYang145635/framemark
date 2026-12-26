@@ -1,9 +1,9 @@
 package com.framemark.native.shell
 
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
-import com.framemark.native.inspector.InspectorControl
-import com.framemark.native.inspector.InspectorSection
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import com.framemark.native.inspector.footerPctDisabledReason
 import com.framemark.native.inspector.logoCenterXDisabledReason
 import com.framemark.native.inspector.logoLeftHidesTextNote
@@ -14,7 +14,7 @@ import com.framemark.native.shell.desktop.ExportRules
 import com.framemark.native.workflow.DesignSession
 import com.framemark.native.product.ExportFormat
 import com.framemark.native.product.ExportSizeMode
-import com.framemark.native.workflow.ImageRect
+import com.framemark.native.engine.contract.ImageRect
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

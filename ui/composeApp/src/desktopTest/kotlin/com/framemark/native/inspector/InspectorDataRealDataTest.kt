@@ -1,10 +1,11 @@
 package com.framemark.native.inspector
 
-import com.framemark.native.library.Json
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.util.json.Json
 import com.framemark.native.library.LibraryDataSource
-import com.framemark.native.library.jsonList
-import com.framemark.native.library.jsonMap
-import com.framemark.native.library.jsonString
+import com.framemark.native.util.json.jsonList
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.util.json.jsonString
 import com.framemark.native.product.RealData
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -3,8 +3,8 @@ package com.framemark.native.engine
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
-import com.framemark.native.workflow.DesignSnapshot
-import com.framemark.native.workflow.SampleFormat
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.SampleFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -14,6 +14,7 @@ const {
   collectRequiredFailures,
   enumerateDebugGuardedIntentHooks,
   findQaSurfaceSources,
+  hasProjectLicense,
   parseChecksumLines,
   purgePublishableDeliverables,
   qaSurfaceClassOffenders,
@@ -21,6 +22,14 @@ const {
   verifyPackagingSurface,
   writeReleaseStatus
 } = require('./build.cjs')
+
+test('the product archive must contain exactly one FrameMark license in the resource directory', () => {
+  const entry = 'licenses/FrameMark.txt'
+  assert.equal(hasProjectLicense(['META-INF/LICENSE', 'licenses/Other.txt']), false)
+  assert.equal(hasProjectLicense(['assets/' + entry]), false)
+  assert.equal(hasProjectLicense([entry, entry]), false)
+  assert.equal(hasProjectLicense(['META-INF/LICENSE', entry]), true)
+})
 
 const ROOT = path.resolve(__dirname, '../..')
 const SOURCE_PATH = path.join(ROOT, 'ui/composeApp/src/androidMain/kotlin/com/framemark/native/MainActivity.kt')

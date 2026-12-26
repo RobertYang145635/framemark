@@ -3,6 +3,7 @@ name = "fm-android-export"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license-file = "../../LICENSE"
 description = "X1 Android export: E5 in-process API (Skia q100 4:4:4 + 456B ICC + EXIF/thumbnail)"
 
 [workspace]

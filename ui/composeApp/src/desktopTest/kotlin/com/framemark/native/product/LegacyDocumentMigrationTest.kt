@@ -1,10 +1,10 @@
 package com.framemark.native.product
 
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.inspector.InspectorControl
-import com.framemark.native.inspector.InspectorSection
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import com.framemark.native.shell.PhoneProjectStore
 import com.framemark.native.shell.legacyToPreset
 import com.framemark.native.workflow.DesktopProjectController
@@ -12,7 +12,7 @@ import com.framemark.native.workflow.DesktopWorkflowPlatform
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.workflow.JvmProductFileSystem
 import com.framemark.native.workflow.PresetStore
-import com.framemark.native.workflow.SampleFormat
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.workflow.WorkflowEnv
 import java.io.File
 import java.nio.file.Files

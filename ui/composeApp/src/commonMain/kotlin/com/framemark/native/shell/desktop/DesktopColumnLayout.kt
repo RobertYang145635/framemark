@@ -32,7 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.framemark.native.inspector.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorCardModel
 import com.framemark.native.inspector.InspectorLoadState
 import com.framemark.native.inspector.InspectorPage
 import com.framemark.native.inspector.InspectorPageContent
@@ -41,7 +41,7 @@ import com.framemark.native.inspector.LogoBrandPanel
 import com.framemark.native.inspector.WatermarkPane
 import com.framemark.native.inspector.WatermarkZones
 import com.framemark.native.inspector.resetInspectorPage
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.FmLog
 import com.framemark.native.shell.DesktopColumns

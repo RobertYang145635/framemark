@@ -1,17 +1,20 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.EngineFailure
+import com.framemark.native.engine.contract.SampleFormat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.framemark.native.library.Json
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.library.jsonInt
-import com.framemark.native.library.jsonList
-import com.framemark.native.library.jsonMap
-import com.framemark.native.library.jsonString
+import com.framemark.native.util.json.Json
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.util.json.jsonInt
+import com.framemark.native.util.json.jsonList
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.util.json.jsonString
 import com.framemark.native.product.BatchJob
 import com.framemark.native.product.BatchJobStatus
 import com.framemark.native.product.BatchQueue
@@ -21,9 +24,9 @@ import com.framemark.native.product.ProductFileSystem
 import com.framemark.native.product.SessionStore
 import com.framemark.native.product.StoreResult
 import com.framemark.native.product.SubmitOutcome
-import com.framemark.native.product.toDesignSnapshot
+import com.framemark.native.engine.toDesignSnapshot
 import com.framemark.native.product.ProjectWatermarkSpec
-import com.framemark.native.product.toOverlaySpec
+import com.framemark.native.engine.toOverlaySpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -124,6 +127,7 @@ class BatchRunner(
     private var nextId = 1
     private var started = false
     private val productStore: SessionStore? = productFs?.let { SessionStore(it) }
+    private var writesBlocked = false
 
     val completedCount: Int get() = items.count { it.status == BatchItemStatus.Done }
     val failedCount: Int get() = items.count { it.status == BatchItemStatus.Failed }
@@ -657,7 +661,12 @@ class BatchRunner(
                     return
                 }
                 StoreResult.Missing -> Unit
-                is StoreResult.Failed -> FmLog.info("FM_BATCH_DOC_LEGACY") { "code=${result.error.code}" }
+                is StoreResult.Failed -> {
+                    // Even the optional demo reader must not overwrite a product document
+                    // that could not be loaded. Legacy records may still be previewed.
+                    writesBlocked = true
+                    FmLog.info("FM_BATCH_DOC_LEGACY") { "code=${result.error.code}" }
+                }
             }
         }
         val path = queuePath() ?: return
@@ -706,6 +715,7 @@ class BatchRunner(
     }
 
     private fun persist() {
+        if (writesBlocked) return
         val platform = WorkflowEnv.platform ?: return
         if (useProductDocument()) {
             val store = productStore ?: return

@@ -1,17 +1,16 @@
 package com.framemark.native.engine
 
-import com.framemark.native.inspector.LogoBrandCatalog
+import com.framemark.native.catalog.logo.LogoBrandCatalog
 import com.framemark.native.product.Base64Codec
-import com.framemark.native.product.PhotoBrandHint
 import com.framemark.native.product.PhotoBrandKeys
-import com.framemark.native.workflow.DesignSnapshot
-import com.framemark.native.workflow.ImageRect
-import com.framemark.native.workflow.NativeImage
-import com.framemark.native.workflow.NativeRenderApi
-import com.framemark.native.workflow.OverlaySpec
-import com.framemark.native.workflow.SampleFormat
-import com.framemark.native.workflow.UserLogoEnv
-import com.framemark.native.workflow.UserLogoLibrary
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.ImageRect
+import com.framemark.native.engine.contract.NativeImage
+import com.framemark.native.engine.contract.NativeRenderApi
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.engine.contract.SampleFormat
+import com.framemark.native.userlogo.UserLogoEnv
+import com.framemark.native.userlogo.UserLogoLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import com.framemark.native.product.FmLog

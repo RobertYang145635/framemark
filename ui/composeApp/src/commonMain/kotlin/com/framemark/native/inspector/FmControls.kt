@@ -1,5 +1,7 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.ControlOption
+import com.framemark.native.catalog.model.InspectorControl
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background

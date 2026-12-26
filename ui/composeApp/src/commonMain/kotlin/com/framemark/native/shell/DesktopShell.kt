@@ -56,7 +56,7 @@ import com.framemark.native.inspector.RegistryPorts
 import com.framemark.native.workflow.PresetStore
 import com.framemark.native.inspector.applyDemoEdits
 import com.framemark.native.library.InMemoryRecentFramesStore
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryDataSource
 import com.framemark.native.library.LibraryIndex
 import com.framemark.native.library.LibraryLoadState
@@ -97,7 +97,7 @@ import com.framemark.native.workflow.OnboardingState
 import com.framemark.native.workflow.ProjectHolder
 import com.framemark.native.workflow.ProjectReadRecoveryBlock
 import com.framemark.native.workflow.ProjectStatusBanner
-import com.framemark.native.workflow.ProjectPresetSheet
+import com.framemark.native.shell.project.ProjectPresetSheet
 import com.framemark.native.workflow.LocalTextEditFocus
 import com.framemark.native.workflow.TextEditFocus
 import com.framemark.native.workflow.TextSlotRegistry
@@ -328,7 +328,7 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
     LaunchedEffect(Unit) {
         projects.load()
         projects.loadPresets()
-        projects.loadBatch()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { projects.loadBatch() }
         // RUNBOOK §5.5：QA 启动参数预填边框库搜索。env 的读取点在
         // desktopMain/qaenv/EnvQaSurface.kt（qaenv 层，产品源码不出现 hook 名，
         // 见 ARCH1 的 evidence-hook-literal 规则）。V2 左栏的搜索框绑的是
@@ -809,7 +809,11 @@ fun DesktopShell(layout: DesktopLayoutState, projects: ProjectHolder) {
         }
 
         FeelProbe.Host()
-        FeelProbe.ColdStart(libraryState is LibraryLoadState.Ready)
+        FeelProbe.ColdStart(libraryState is LibraryLoadState.Ready) {
+            val platform = WorkflowEnv.platform ?: return@ColdStart null
+            val started = platform.processStartMillis() ?: return@ColdStart null
+            platform.nowMillis() - started
+        }
         StartupFrameProbe()
 
         CompositionLocalProvider(LocalTextEditFocus provides textEditFocus) {

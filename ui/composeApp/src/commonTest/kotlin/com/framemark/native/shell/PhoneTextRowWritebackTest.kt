@@ -1,13 +1,13 @@
 package com.framemark.native.shell
 
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.inspector.InspectorControl
-import com.framemark.native.inspector.InspectorSection
-import com.framemark.native.inspector.InspectorSectionModel
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
+import com.framemark.native.catalog.model.InspectorSectionModel
 import com.framemark.native.product.PhotoDesign
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.isNativeTextSlotControl
 import com.framemark.native.workflow.withNativeTextSlots
 import kotlin.test.Test

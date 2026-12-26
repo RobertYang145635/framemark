@@ -49,7 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 一条开源许可：库名 + 许可名（+ 一句用途，可选）。 */
+/** 关于页展示的项目或第三方组件许可。 */
 data class LicenseEntry(val name: String, val license: String, val purpose: String)
 
 /**
@@ -522,20 +522,21 @@ object AboutText {
             "导出通过系统媒体库写入「相册 / FrameMark」。唯一的网络权限用于检查更新，只请求发布版本信息，" +
             "不访问其它地址。桌面端只读写你明确选择的工程、预设与导出目录。"
 
-    /** 桌面便携包 `runtime/legal` 目录里有完整的第三方许可原文。 */
+    /** 项目许可与运行时许可分开分发。 */
     const val LICENSE_NOTE: String =
-        "Windows 便携包的 runtime/legal 目录含上述组件的完整许可原文；以上为摘要，遇到冲突以原文为准。"
+        "项目许可全文见 Windows 便携包根目录的 LICENSE 或 Android 安装包中的 licenses/FrameMark.txt。" +
+            "第三方组件与素材保留各自的许可。Windows 的 runtime/legal 目录收录 Java 运行时许可。"
 
     /**
      * 实际依赖（`composeApp/build.gradle.kts` + Compose Multiplatform 运行时）。
      * 只列确定随应用分发的组件；测试期依赖（Konsist、kotlin-test）不面向用户，不列。
      */
     val LICENSES: List<LicenseEntry> = listOf(
+        LicenseEntry("FrameMark 应用与原生渲染引擎", "MIT + NO CLAUDE License (MITNC-1.0)", "Copyright (c) 2026 FrameMark contributors"),
         LicenseEntry("Kotlin 标准库 / kotlinx.coroutines", "Apache License 2.0", "应用逻辑、协程与并发任务"),
         LicenseEntry("Compose Multiplatform（JetBrains）", "Apache License 2.0", "Android 与 Windows 的全部界面"),
         LicenseEntry("Skiko / Skia", "Apache License 2.0 / BSD 3-Clause", "Compose 的 2D 绘制与图像编解码"),
         LicenseEntry("AndroidX Activity", "Apache License 2.0", "Android 的 Activity / 返回键与照片选择器接入"),
         LicenseEntry("JNA（Java Native Access）", "LGPL 2.1 或 Apache License 2.0（双许可）", "Windows 桌面端调用系统接口"),
-        LicenseEntry("FrameMark 原生渲染引擎", "随应用分发", "Rust 实现的边框排版与导出，无第三方界面代码"),
     )
 }

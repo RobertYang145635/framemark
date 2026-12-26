@@ -1,7 +1,7 @@
 package com.framemark.native.product
 
 import com.framemark.native.engine.PhotoSizes
-import com.framemark.native.workflow.PhotoMetadata
+import com.framemark.native.engine.PhotoMetadata
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files

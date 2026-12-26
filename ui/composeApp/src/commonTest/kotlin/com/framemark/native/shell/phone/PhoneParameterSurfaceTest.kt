@@ -1,12 +1,12 @@
 package com.framemark.native.shell.phone
 
-import com.framemark.native.inspector.ControlOption
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.inspector.InspectorControl
+import com.framemark.native.catalog.model.ControlOption
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
 import com.framemark.native.inspector.InspectorPage
-import com.framemark.native.inspector.InspectorSection
+import com.framemark.native.catalog.model.InspectorSection
 import com.framemark.native.inspector.inspectorTabsFor
 import com.framemark.native.shell.PHONE_PANEL_HEAD_DP
 import com.framemark.native.shell.PHONE_PANEL_GRABBER_DP

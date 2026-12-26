@@ -7,7 +7,7 @@ import com.framemark.native.shell.PHONE_PARAM_ROW_MIN_TOUCH_DP
 import com.framemark.native.shell.showsWatermarkAnchorLayer
 import com.framemark.native.shell.watermarkAnchorAt
 import com.framemark.native.shell.watermarkSpecForAnchor
-import com.framemark.native.workflow.ImageRect
+import com.framemark.native.engine.contract.ImageRect
 import com.framemark.native.workflow.WatermarkSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals

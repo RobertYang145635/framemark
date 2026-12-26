@@ -1,5 +1,7 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.NativeRenderApi
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.product.ExportFormat
 
 /**
@@ -34,6 +36,9 @@ interface WorkflowPlatform {
      * 而不是被工程里的默认 100 盖掉）。
      */
     fun configuredJpegQuality(): Int? = null
+
+    /** The renderer adds its own unique suffix and image extension to this path. */
+    fun exportScratchStem(finalPath: String): String = finalPath.substringBeforeLast('.')
 
     /** Publish without replacing an existing target. False means a naming conflict. */
     fun commitExport(temporaryPath: String, finalPath: String): Boolean =
@@ -143,13 +148,6 @@ interface WorkflowPlatform {
      * 不能在相册没打开时假装打开了（配色方案 §4.4 / InkFrame 复盘第 9 条）。
      */
     fun openGallery(path: String): String? = "当前平台没有系统相册入口"
-}
-
-/** The image formats the export path can produce. */
-enum class SampleFormat(val label: String, val extension: String) {
-    Jpeg("JPG", "jpg"),
-    Png("PNG", "png"),
-    WebP("WebP", "webp"),
 }
 
 /**

@@ -1,7 +1,7 @@
 package com.framemark.native.engine
 
-import com.framemark.native.library.Json
-import com.framemark.native.library.jsonMap
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonMap
 import kotlin.system.exitProcess
 import com.framemark.native.product.FmLog
 

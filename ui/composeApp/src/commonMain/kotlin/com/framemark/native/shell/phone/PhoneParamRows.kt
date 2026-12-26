@@ -51,13 +51,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.framemark.native.inspector.ControlOption
-import com.framemark.native.inspector.ControlValue
+import com.framemark.native.catalog.model.ControlOption
+import com.framemark.native.catalog.model.ControlValue
 import com.framemark.native.inspector.FmSlider
 import com.framemark.native.inspector.FmSliderDragBubble
 import com.framemark.native.inspector.FmTouchBubbleGap
 import com.framemark.native.inspector.FmTouchBubbleHeight
-import com.framemark.native.inspector.InspectorControl
+import com.framemark.native.catalog.model.InspectorControl
 import com.framemark.native.inspector.fractionOf
 import com.framemark.native.shell.PHONE_PANEL_TAB_ROW_DP
 import com.framemark.native.shell.phoneGroupTabRowVisible

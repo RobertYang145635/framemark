@@ -8,13 +8,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.shell.phone.PreviewGeo
-import com.framemark.native.workflow.DesignSnapshot
-import com.framemark.native.workflow.ImageRect
-import com.framemark.native.workflow.NativeStagePreview
-import com.framemark.native.workflow.OverlaySpec
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.ImageRect
+import com.framemark.native.shell.preview.NativeStagePreview
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.engine.contract.TextSlot
 
 // Keep the native photo and border warm. Only committed changes request a new
 // composite. During a gesture the local overlay draws on the clean background;

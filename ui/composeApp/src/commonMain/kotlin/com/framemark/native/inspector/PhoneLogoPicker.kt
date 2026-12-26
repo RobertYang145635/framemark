@@ -1,5 +1,8 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.logo.LogoBrand
+import com.framemark.native.catalog.logo.LogoBrandCatalog
+import com.framemark.native.catalog.logo.LogoVersion
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

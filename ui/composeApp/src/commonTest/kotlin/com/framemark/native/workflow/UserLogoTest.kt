@@ -1,5 +1,6 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.userlogo.UserLogoLibrary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

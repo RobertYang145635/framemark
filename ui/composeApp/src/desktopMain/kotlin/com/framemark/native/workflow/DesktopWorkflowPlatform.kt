@@ -1,5 +1,7 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.PhotoMetadata
+import com.framemark.native.engine.contract.SampleFormat
 import java.awt.Color
 import java.awt.Font
 import java.awt.GradientPaint

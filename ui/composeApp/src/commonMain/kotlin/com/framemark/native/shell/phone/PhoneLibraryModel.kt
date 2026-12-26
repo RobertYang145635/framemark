@@ -1,6 +1,6 @@
 package com.framemark.native.shell.phone
 
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryCardGroup
 import com.framemark.native.library.LibraryCategory
 import com.framemark.native.library.LibraryIndex

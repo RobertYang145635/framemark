@@ -46,7 +46,7 @@ import com.framemark.native.theme.FmElevation
 import com.framemark.native.theme.FmPalette
 import com.framemark.native.theme.FmRadii
 import com.framemark.native.theme.fmElevated
-import com.framemark.native.workflow.PhotoThumbnail
+import com.framemark.native.ui.preview.PhotoThumbnail
 
 /**
  * 首页的零件，尺寸逐条照 `styles.css` 的 `.home` 段与 `phone.js buildHome()`

@@ -1,5 +1,6 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.inspector.ExifGapNotice
 import com.framemark.native.inspector.readonlyTextSlotValue
 import kotlin.test.Test

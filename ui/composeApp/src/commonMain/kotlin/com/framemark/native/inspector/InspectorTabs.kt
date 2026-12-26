@@ -1,5 +1,8 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement

@@ -1,5 +1,7 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.OverlaySpec
 import com.framemark.native.product.PreviewQuality
 import com.framemark.native.product.PreviewTier
 import kotlin.test.Test

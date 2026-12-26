@@ -1,5 +1,6 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.SampleFormat
 import java.security.MessageDigest
 
 /**

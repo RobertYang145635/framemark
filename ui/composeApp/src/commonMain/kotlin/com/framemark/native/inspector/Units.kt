@@ -1,5 +1,6 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.InspectorControl
 import com.framemark.native.product.ControlLabels
 import kotlin.math.round
 

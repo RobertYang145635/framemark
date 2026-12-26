@@ -41,6 +41,7 @@ data class BatchJob(
     val createdAt: Long = 0,
     val startedAt: Long? = null,
     val finishedAt: Long? = null,
+    val gallery: GalleryPublication = GalleryPublication(),
 ) {
     /** Border design only; the watermark is pulled up into [overlay] and folded into [idempotencyKey]. */
     val designKey: String get() = BatchKeys.designKey(design)
@@ -53,8 +54,11 @@ data class BatchJob(
      * settings, so changing any of them queues a new job instead of colliding
      * with an earlier one.
      */
-    val idempotencyKey: String
-        get() = BatchKeys.idempotencyKey(photoFingerprint ?: photoPath, design, overlay, exportSettings)
+    // A snapshot never changes. Avoid re-encoding all canvas images on every comparison.
+    // copy(...) creates a fresh lazy value when input or destination changes.
+    val idempotencyKey: String by lazy {
+        BatchKeys.idempotencyKey(photoFingerprint ?: photoPath, design, overlay, exportSettings)
+    }
 
     /** Render identity plus every snapshotted value that can change the output path. */
     val outputReceiptKey: String
@@ -267,17 +271,21 @@ data class BatchQueue(val jobs: List<BatchJob> = emptyList()) {
                 preparedOutputBytes = null,
                 preparedOutputSha256 = null,
                 preparedInputKey = null,
+                gallery = GalleryPublication(),
                 error = null,
             )
         }
     }
 
     /** Completing a Done job again is a no-op, so a resumed runner cannot double-count. */
-    fun complete(id: String, outputPath: String, now: Long = 0): BatchQueue = update(id) { job ->
+    fun complete(
+        id: String, outputPath: String, now: Long = 0,
+        gallery: GalleryPublication = GalleryPublication(),
+    ): BatchQueue = update(id) { job ->
         if (job.status != BatchJobStatus.Running) {
             job
         } else {
-            job.copy(status = BatchJobStatus.Done, outputPath = outputPath, finishedAt = now, error = null)
+            job.copy(status = BatchJobStatus.Done, outputPath = outputPath, finishedAt = now, error = null, gallery = gallery)
         }
     }
 
@@ -301,6 +309,7 @@ data class BatchQueue(val jobs: List<BatchJob> = emptyList()) {
                 preparedOutputBytes = null,
                 preparedOutputSha256 = null,
                 preparedInputKey = null,
+                gallery = GalleryPublication(),
                 startedAt = null,
                 finishedAt = null,
             )
@@ -348,6 +357,7 @@ data class BatchQueue(val jobs: List<BatchJob> = emptyList()) {
                             preparedOutputBytes = null,
                             preparedOutputSha256 = null,
                             preparedInputKey = null,
+                            gallery = GalleryPublication(),
                         )
                     }
                 } else {

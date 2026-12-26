@@ -1,6 +1,6 @@
 package com.framemark.native.engine
 
-import com.framemark.native.inspector.IrSlotBinding
+import com.framemark.native.catalog.model.IrSlotBinding
 import com.framemark.native.product.ControlRegistry
 import com.framemark.native.product.ControlRegistryLoader
 import java.io.File

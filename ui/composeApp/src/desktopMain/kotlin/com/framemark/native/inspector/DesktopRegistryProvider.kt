@@ -1,7 +1,7 @@
-package com.framemark.native.engine
+package com.framemark.native.inspector
 
-import com.framemark.native.inspector.RegistryInspectorLoad
-import com.framemark.native.inspector.RegistryProvider
+import com.framemark.native.engine.RegistrySource
+
 import com.framemark.native.product.ControlRegistryLoader
 
 /**

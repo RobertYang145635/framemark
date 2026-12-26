@@ -30,13 +30,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.framemark.native.inspector.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorCardModel
 import com.framemark.native.inspector.InspectorLoadState
 import com.framemark.native.inspector.InspectorPage
 import com.framemark.native.inspector.InspectorTabModel
 import com.framemark.native.inspector.WatermarkZones
 import com.framemark.native.inspector.resetInspectorPage
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryIndex
 import com.framemark.native.product.FmLog
 import com.framemark.native.shell.EditorTool
@@ -55,7 +55,7 @@ import com.framemark.native.theme.FmSpacing
 import com.framemark.native.theme.FmType
 import com.framemark.native.workflow.DesignSession
 import com.framemark.native.workflow.PhotoTray
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.WatermarkSpec
 import kotlin.math.abs
 

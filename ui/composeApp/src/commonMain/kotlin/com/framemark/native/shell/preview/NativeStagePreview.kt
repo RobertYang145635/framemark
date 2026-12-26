@@ -1,5 +1,28 @@
-package com.framemark.native.workflow
+package com.framemark.native.shell.preview
 
+import com.framemark.native.workflow.NativeEngine
+import com.framemark.native.workflow.PhotoSelection
+import com.framemark.native.workflow.PreviewRequestKey
+import com.framemark.native.workflow.PreviewRenderCache
+import com.framemark.native.workflow.PreviewRequestGate
+import com.framemark.native.workflow.PreviewScratch
+import com.framemark.native.workflow.PreviewSuspension
+import com.framemark.native.workflow.FitRectPx
+import com.framemark.native.workflow.PreviewGeometry
+import com.framemark.native.workflow.WatermarkSpec
+import com.framemark.native.workflow.WorkflowEnv
+import com.framemark.native.workflow.asFailureRecoverySlots
+import com.framemark.native.workflow.classifyTextSlotPosition
+import com.framemark.native.workflow.inflateHighlightRect
+import com.framemark.native.workflow.placeSlotChip
+import com.framemark.native.workflow.slotHighlightRect
+import com.framemark.native.workflow.snapshotPreviewDesign
+
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.ImageRect
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.engine.contract.TextSlot
+import com.framemark.native.userlogo.UserLogoLibrary
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -52,10 +75,10 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import com.framemark.native.LaunchOptions
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.library.LibraryPreview
-import com.framemark.native.library.LibraryPreviewLoader
-import com.framemark.native.library.PreviewDiagnostics
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.ui.preview.LibraryPreview
+import com.framemark.native.ui.preview.LibraryPreviewLoader
+import com.framemark.native.ui.preview.PreviewDiagnostics
 import com.framemark.native.product.PreviewQuality
 import com.framemark.native.product.PreviewTier
 import com.framemark.native.theme.FmPalette

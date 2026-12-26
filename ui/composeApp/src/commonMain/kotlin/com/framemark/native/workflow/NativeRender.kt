@@ -1,8 +1,12 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.EngineFailure
+import com.framemark.native.engine.contract.NativeImage
+import com.framemark.native.engine.contract.OverlaySpec
 import com.framemark.native.LaunchOptions
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.product.ExportFormat
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.CropGeometry
@@ -15,13 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import com.framemark.native.product.FmLog
-
-/** Structured export failure shown to the user; the code follows ARCH §7.2. */
-class EngineFailure(
-    val code: String,
-    val userMessage: String,
-    cause: Throwable? = null,
-) : Exception("[$code] $userMessage", cause)
 
 /**
  * The pipeline stages one export really steps through, and the progress-bar value
@@ -51,127 +48,6 @@ enum class ExportStage(val fraction: Float) {
 
     /** Publication (share / album write) returned; the export is done. */
     Published(1f),
-}
-
-/**
- * The design inputs the engine actually consumes (render-v1 `design` object).
- *
- * [logoBrand] is the brand-picker key, not image bytes: resolving it to a logo
- * asset is platform work (the desktop reads it out of the runtime's logo set),
- * so the shared model stays free of any asset path.
- */
-data class DesignSnapshot(
-    val cardId: String,
-    val styleId: String?,
-    val params: Map<String, Any?>,
-    val text: Map<String, Any?>,
-    val logoBrand: String? = null,
-    /** 自由画布图层；空列表就是普通模板，不影响任何既有卡的渲染。 */
-    val layers: List<com.framemark.native.product.CanvasLayer> = emptyList(),
-)
-
-/** Axis-aligned rect in image pixels, top-left origin (see [NativeImage.photoRect]). */
-data class ImageRect(
-    val x: Float,
-    val y: Float,
-    val w: Float,
-    val h: Float,
-)
-
-/**
- * Where a native render landed, plus the engine-reported duration.
- *
- * [photoRect] is the engine's photo draw box in **pixels of this image**
- * (top-left origin, same coordinate space as [width]×[height]), so the UI can
- * place an overlay relative to the photo without knowing the canvas scale.
- * Null when the platform/engine did not report it (desktop today).
- *
- * [photoSrc] is the region of the **source photo** the engine really sampled,
- * x/y/w/h in **display pixels** (the EXIF-applied frame the renderer lays the
- * photo out in, not the file's stored raster). It is the engine's own answer to
- * "which part of the photo survived the crop", so no caller has to re-derive the
- * crop and a pre-crop in Kotlin can never compound with it. Null when the engine
- * did not report it (an older binary); the export then falls back to the Kotlin
- * crop computation.
- */
-data class NativeImage(
-    val path: String,
-    val width: Int,
-    val height: Int,
-    val ms: Long,
-    val photoRect: ImageRect? = null,
-    /** User-visible caveat about this render (e.g. a template-ratio crop). */
-    val note: String? = null,
-    /** Renderer-reported text rows in this image's pixel coordinate space. */
-    val textSlots: List<TextSlot> = emptyList(),
-    /** Source pixels the renderer sampled for the photo; see [NativeImage]'s class doc. */
-    val photoSrc: ImageRect? = null,
-    /**
-     * Engine-reported `fit.source_canvas`: the finished canvas at the **photo's own
-     * pixels**, i.e. exactly what "原尺寸" writes. Templates that crop the photo to
-     * their own ratio make this differ from the photo size, so no caller can derive
-     * it by dividing the preview's photo box. Null when the engine did not report it.
-     */
-    val canvasPx: Pair<Int, Int>? = null,
-)
-
-/**
- * render-v1 `overlay`: a user watermark drawn above the photo and below the
- * template's border/text. The rect is normalised to the photo draw box; the
- * image is contained and centred inside it and [opacity] multiplies its alpha.
- */
-data class OverlaySpec(
-    val path: String,
-    val x: Float,
-    val y: Float,
-    val w: Float,
-    val h: Float,
-    val opacity: Float,
-    /** Degrees clockwise around the dst centre; 0 keeps the legacy byte path. */
-    val angle: Float = 0f,
-)
-
-/**
- * Platform renderer behind the frozen render-v1 contract. The desktop installs
- * an implementation that drives the native engine binaries; platforms without
- * one keep the placeholder workflow (the sheets keep saying 示例).
- */
-interface NativeRenderApi {
-    fun supports(cardId: String): Boolean
-
-    /** False when the platform renders previews only (Android X1: no export encoder yet). */
-    fun supportsExport(cardId: String): Boolean = supports(cardId)
-
-    /** True when the export encoder can emit WebP (desktop E5 worker 0.2.0+). */
-    fun supportsWebpExport(): Boolean = false
-
-    /** Platform publication performed only after the local file has committed. */
-    suspend fun exportCommitted(path: String): String? = null
-
-    suspend fun render(
-        cardId: String,
-        design: DesignSnapshot,
-        mode: String,
-        maxEdge: Int?,
-        format: SampleFormat?,
-        quality: Int?,
-        longEdge: Int?,
-        outputPath: String?,
-        webpLossless: Boolean = true,
-        overlay: OverlaySpec? = null,
-        /**
-         * Per-call photo override (batch pairing). Null keeps the current
-         * [PhotoSelection]; EXIF/orientation rules apply to the override exactly
-         * like a normally picked photo.
-         */
-        photoPath: String? = null,
-        /**
-         * True only for the bounded preview tier that tracks a pointer during a
-         * drag. Engines may decode/render that frame from a reduced source, so it
-         * must never be set for a final frame, an export or an evidence render.
-         */
-        interactive: Boolean = false,
-    ): NativeImage
 }
 
 object NativeEngine {
@@ -575,17 +451,9 @@ object NativeEngine {
             }
             val path = committedPath ?: throw EngineFailure("FM-E-IO-003", "可用文件名冲突过多，未覆盖任何已有文件")
             onStage?.invoke(ExportStage.Committed)
-            val publishNote = try {
-                api.exportCommitted(path)
-            } catch (c: kotlin.coroutines.cancellation.CancellationException) {
-                throw c
-            } catch (t: Throwable) {
-                "本地文件已保存；后续发布失败：${t.message ?: "未知错误"}"
-            }
-            // Published either way: the local file is committed and the export is done;
-            // a publication failure is a note, not a failed save.
-            onStage?.invoke(ExportStage.Published)
-            val note = listOfNotNull(image.note, publishNote, hdrNote).filter { it.isNotBlank() }.joinToString("；").ifBlank { null }
+            val gallery = api.publishLocalOutput(path)
+            if (gallery.published) onStage?.invoke(ExportStage.Published)
+            val note = listOfNotNull(image.note, hdrNote).filter { it.isNotBlank() }.joinToString("；").ifBlank { null }
             val outputBytes = withContext(Dispatchers.IO) { platform.fileSize(path) }
             FmLog.info("FM_NATIVE_EXPORT") {
                 "card=$cardId path=$path ${image.width}x${image.height} ms=${image.ms} " +
@@ -599,6 +467,8 @@ object NativeEngine {
                 height = image.height,
                 formatLabel = settings.format.label,
                 note = note,
+                gallery = gallery,
+                outputSha256 = sha256,
                 source = ExportSource(photoPath, design, settings, overlay, nameIndex,
                     outputDirectory ?: platform.exportDir, photoDisplayName),
             )
@@ -611,7 +481,7 @@ object NativeEngine {
     }
 
     private fun temporaryPath(platform: WorkflowPlatform, finalPath: String, extension: String): String {
-        val stem = finalPath.removeSuffix(".$extension")
+        val stem = platform.exportScratchStem(finalPath)
         repeat(16) {
             val random = kotlin.random.Random.nextInt().toUInt().toString(16)
             val candidate = "$stem.fm-tmp-$random.$extension"
@@ -620,12 +490,9 @@ object NativeEngine {
         throw EngineFailure("FM-E-IO-003", "无法创建唯一临时导出路径")
     }
 
-    /**
-     * Scratch name for the pre-cropped photo copy: it lives next to the export
-     * (same directory, so no extra mount is needed) and is never committed.
-     */
+    /** Pre-cropped input shares the platform's scratch area and is never committed. */
     private fun cropTemporaryPath(platform: WorkflowPlatform, nearPath: String): String {
-        val stem = nearPath.substringBeforeLast('.')
+        val stem = platform.exportScratchStem(nearPath)
         repeat(16) {
             val random = kotlin.random.Random.nextInt().toUInt().toString(16)
             val candidate = "$stem.fm-crop-$random.jpg"
@@ -709,9 +576,9 @@ object NativeEngine {
         model?.controls?.forEach { control ->
             val value = values[control.key] ?: return@forEach
             val declared = when (val initial = control.initial) {
-                is com.framemark.native.inspector.ControlValue.Flag -> initial.value
-                is com.framemark.native.inspector.ControlValue.Num -> initial.value
-                is com.framemark.native.inspector.ControlValue.Str -> initial.value
+                is com.framemark.native.catalog.model.ControlValue.Flag -> initial.value
+                is com.framemark.native.catalog.model.ControlValue.Num -> initial.value
+                is com.framemark.native.catalog.model.ControlValue.Str -> initial.value
             }
             if (value == declared) return@forEach
             when {

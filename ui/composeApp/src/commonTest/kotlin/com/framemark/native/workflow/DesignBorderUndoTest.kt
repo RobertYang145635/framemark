@@ -1,9 +1,9 @@
 package com.framemark.native.workflow
 
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
-import com.framemark.native.inspector.InspectorControl
-import com.framemark.native.inspector.InspectorSection
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

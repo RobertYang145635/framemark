@@ -35,7 +35,9 @@ data class CanvasLayer(
 
 /** 图层数组与产品文档之间的编解码（项目文件与引擎 design JSON 共用一份写法）。 */
 object CanvasLayers {
-    fun encodeJson(layers: List<CanvasLayer>): String = buildString {
+    fun encodeJson(layers: List<CanvasLayer>): String = encodeJson(layers, null)
+
+    internal fun encodeJson(layers: List<CanvasLayer>, assets: DocumentAssets?): String = buildString {
         append('[')
         layers.forEachIndexed { index, layer ->
             if (index > 0) append(',')
@@ -50,7 +52,10 @@ object CanvasLayers {
             if (layer.rotation != 0f) append(",\"rotation\":").append(ProductJson.number(layer.rotation))
             if (layer.opacity != 1f) append(",\"opacity\":").append(ProductJson.number(layer.opacity))
             append(",\"z\":").append(layer.z)
-            layer.dataUrl?.let { append(",\"dataUrl\":").append(ProductJson.quote(it)) }
+            layer.dataUrl?.let { url ->
+                if (assets == null) append(",\"dataUrl\":").append(ProductJson.quote(url))
+                else append(",\"dataRef\":").append(ProductJson.quote(assets.canvasId(url)))
+            }
             layer.text?.let { append(",\"text\":").append(ProductJson.quote(it)) }
             layer.color?.let { append(",\"color\":").append(ProductJson.quote(it)) }
             layer.align?.let { append(",\"align\":").append(ProductJson.quote(it)) }
@@ -61,7 +66,9 @@ object CanvasLayers {
         append(']')
     }
 
-    fun decode(raw: Any?, where: String): List<CanvasLayer> {
+    fun decode(raw: Any?, where: String): List<CanvasLayer> = decode(raw, where, null)
+
+    internal fun decode(raw: Any?, where: String, assets: DecodedAssets?): List<CanvasLayer> {
         if (raw == null) return emptyList()
         val list = raw as? List<*> ?: throw ProductDecodeException("$where 不是数组")
         return list.mapIndexed { index, item ->
@@ -80,7 +87,13 @@ object CanvasLayers {
                 rotation = num("rotation", 0f),
                 opacity = num("opacity", 1f),
                 z = num("z", 0f).toInt(),
-                dataUrl = str("dataUrl"),
+                dataUrl = when {
+                    "dataRef" in map -> {
+                        if (assets == null || "dataUrl" in map) throw ProductDecodeException("$where 画布素材引用无效")
+                        assets.canvasUrl(str("dataRef") ?: throw ProductDecodeException("$where 缺少画布素材编号"))
+                    }
+                    else -> str("dataUrl")
+                },
                 text = str("text"),
                 color = str("color"),
                 align = str("align"),

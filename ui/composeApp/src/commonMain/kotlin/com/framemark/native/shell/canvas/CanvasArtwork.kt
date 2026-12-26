@@ -22,11 +22,11 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.ui.preview.LibraryPreviewLoader
 import com.framemark.native.product.Base64Codec
 import com.framemark.native.shell.phone.PreviewGeo
 import com.framemark.native.shell.phone.canvasBoxOf
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

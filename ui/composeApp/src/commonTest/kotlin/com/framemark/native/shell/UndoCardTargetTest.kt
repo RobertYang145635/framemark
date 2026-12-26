@@ -1,6 +1,6 @@
 package com.framemark.native.shell
 
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

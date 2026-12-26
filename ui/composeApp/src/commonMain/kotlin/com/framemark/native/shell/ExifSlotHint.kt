@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.framemark.native.inspector.ExifGapNotice
 import com.framemark.native.theme.FmPalette
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.slotHighlightRect
 
 /**

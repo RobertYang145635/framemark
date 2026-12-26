@@ -1,14 +1,14 @@
 package com.framemark.native.engine
 
 import com.framemark.native.product.CANVAS_ID
-import com.framemark.native.library.Json
-import com.framemark.native.library.jsonList
-import com.framemark.native.library.jsonMap
-import com.framemark.native.library.jsonString
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonList
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.util.json.jsonString
 import com.framemark.native.product.EngineArgs
-import com.framemark.native.workflow.OverlaySpec
+import com.framemark.native.engine.contract.OverlaySpec
 import com.framemark.native.product.PreviewTier
-import com.framemark.native.workflow.isWritableTextSlotKey
+import com.framemark.native.engine.contract.isWritableTextSlotKey
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.BufferedReader
@@ -54,7 +54,7 @@ data class EngineRenderResult(
 )
 
 /** Compatibility import for existing desktop callers; the model is now shared. */
-typealias TextSlot = com.framemark.native.workflow.TextSlot
+typealias TextSlot = com.framemark.native.engine.contract.TextSlot
 
 /**
  * render-v1 bridge over the current engine binaries (process transport).

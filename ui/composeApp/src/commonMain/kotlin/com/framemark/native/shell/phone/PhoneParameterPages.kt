@@ -33,22 +33,21 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.framemark.native.inspector.AnchorCellsGrid
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
 import com.framemark.native.inspector.CuratedPhotoSize
 import com.framemark.native.inspector.CuratedTextSlots
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.inspector.InspectorControl
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
 import com.framemark.native.inspector.InspectorLoadState
 import com.framemark.native.inspector.InspectorPage
-import com.framemark.native.inspector.InspectorSection
+import com.framemark.native.catalog.model.InspectorSection
 import com.framemark.native.inspector.InspectorTabInfo
 import com.framemark.native.inspector.LocalCuratedPhotoSize
 import com.framemark.native.inspector.LocalCuratedTextSlots
 import com.framemark.native.inspector.LogoBrandMode
 import com.framemark.native.inspector.LogoBrandPanel
 import com.framemark.native.inspector.NativeTextSlotControls
-import com.framemark.native.inspector.OutputSize
 import com.framemark.native.inspector.StockAnchorBlock
 import com.framemark.native.inspector.StockAnchorPart
 import com.framemark.native.inspector.StylePageBody
@@ -58,7 +57,6 @@ import com.framemark.native.inspector.WatermarkEdge
 import com.framemark.native.inspector.WatermarkEmptyBlock
 import com.framemark.native.inspector.WatermarkLayerBlock
 import com.framemark.native.inspector.WatermarkZones
-import com.framemark.native.inspector.curatedOutputPixels
 import com.framemark.native.inspector.footerModeControlOf
 import com.framemark.native.inspector.footerPctControlOf
 import com.framemark.native.inspector.footerPctDisabledReason
@@ -71,7 +69,7 @@ import com.framemark.native.inspector.textPageMode
 import com.framemark.native.inspector.textSlotNavEntries
 import com.framemark.native.inspector.themeControlOf
 import com.framemark.native.inspector.vendorSpecNote
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryLabels
 import com.framemark.native.shell.PHONE_PARAM_LABEL_LINE_DP
 import com.framemark.native.shell.PHONE_PARAM_LABEL_SP
@@ -89,7 +87,7 @@ import com.framemark.native.theme.FmRadii
 import com.framemark.native.theme.FmSpacing
 import com.framemark.native.theme.FmType
 import com.framemark.native.workflow.DesignSession
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.WatermarkSpec
 import com.framemark.native.workflow.isNativeTextSlotControl
 import com.framemark.native.workflow.isUsableStaticTextControl
@@ -563,6 +561,10 @@ private fun TextParamRow(control: InspectorControl, session: DesignSession, labe
 
 @Composable
 private fun SpecBlock(model: InspectorCardModel, tab: InspectorTabInfo, card: LibraryCard?) {
+    if (model.cardId == CANVAS_ID) {
+        PhoneSubNote("选「无边」可只加水印。点选水印或文字后，拖动可移动位置，拖动四角的圆点可缩放。")
+        return
+    }
     val controls = phonePageControls(tab)
     val specOnly = phoneStylePageBody(isIr = model.isIr, controls = controls) == StylePageBody.SpecOnly
     val movable = movableStockWatermark(controls)
@@ -587,10 +589,14 @@ private fun SpecBlock(model: InspectorCardModel, tab: InspectorTabInfo, card: Li
 
 @Composable
 private fun ExportSizeRow(model: InspectorCardModel, session: DesignSession) {
-    val pixels = OutputSize.applyLongEdge(
-        pixels = curatedOutputPixels(phoneVisibleControls(model.controls), session),
-        mode = session.export.sizeMode,
-        longEdge = session.export.longEdge,
+    val photo = LocalCuratedPhotoSize.current
+    val pixels = PhoneExportOptions.outputPixels(
+        photoWidthPx = photo?.widthPx ?: 0,
+        photoHeightPx = photo?.heightPx ?: 0,
+        controls = phoneVisibleControls(model.controls),
+        settings = session.export,
+        value = { session.value(it) },
+        freeCanvasParams = if (model.cardId == CANVAS_ID) LocalCanvasSlider.current?.editor?.shown?.params else null,
     )
     if (pixels == null) {
         QuietNote("导出尺寸：照片就绪后显示。")

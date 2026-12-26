@@ -75,6 +75,17 @@ if (framemarkQaReleaseSuffix != null) {
 // compilation, which is how the packaged product is built — see desktopMain below.
 val fmQaSurface = providers.gradleProperty("fmQaSurface").orNull?.toBoolean() ?: true
 
+// Ship the repository notice unchanged in both desktop and Android resources.
+val projectLicenseFile = file("../../LICENSE")
+require(projectLicenseFile.isFile) { "Missing FrameMark LICENSE at $projectLicenseFile" }
+val stageProjectLicense by tasks.registering(Sync::class) {
+    from(projectLicenseFile) {
+        into("licenses")
+        rename { "FrameMark.txt" }
+    }
+    into(layout.buildDirectory.dir("generated/projectLicense"))
+}
+
 kotlin {
     jvm("desktop") {
         compilerOptions {
@@ -105,6 +116,7 @@ kotlin {
             }
         }
         val desktopMain by getting {
+            resources.srcDir(stageProjectLicense)
             // WP-X3 §7 (release hygiene): the desktop QA surface lives in two packages
             // that must not reach the packaged product —
             //   com/framemark/native/verify/**  the 9 file scripted verification classes
@@ -157,6 +169,9 @@ kotlin {
     }
 }
 
+// AGP resolves source directories to paths and loses the producer dependency.
+tasks.named("preBuild") { dependsOn(stageProjectLicense) }
+
 android {
     // Kotlin package and applicationId stay com.framemark.native as specified.
     // AGP validates the R-class namespace as a *Java* package, and `native` is a
@@ -164,6 +179,8 @@ android {
     namespace = "com.framemark"
     compileSdk = 36
     ndkVersion = "26.3.11579264"
+    // AGP packages Java resources from its own source sets.
+    sourceSets.getByName("main").resources.srcDir(stageProjectLicense)
 
     defaultConfig {
         applicationId = "com.framemark.native"

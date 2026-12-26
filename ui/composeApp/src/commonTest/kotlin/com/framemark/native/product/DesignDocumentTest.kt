@@ -1,5 +1,7 @@
 package com.framemark.native.product
 
+import com.framemark.native.engine.toDesignSnapshot
+import com.framemark.native.engine.toOverlaySpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.framemark.native.inspector.withNumericDigits
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.ui.preview.LibraryPreviewLoader
 import com.framemark.native.product.BatchJob
 import com.framemark.native.product.BatchJobStatus
 import com.framemark.native.product.ExportSettings
@@ -68,6 +69,7 @@ import com.framemark.native.theme.insetRule
 import com.framemark.native.workflow.ProjectHolder
 import com.framemark.native.workflow.WorkflowEnv
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.framemark.native.product.FmLog
 
@@ -94,7 +96,24 @@ fun BatchWorkspace(
     var initialized by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { projects.loadBatch() }
+    val scope = rememberCoroutineScope()
+    var committing by remember(projects) { mutableStateOf(false) }
+    LaunchedEffect(projects) { withContext(Dispatchers.IO) { projects.loadBatch() } }
+
+    fun commitAndRun(action: () -> Boolean, onResult: (Boolean) -> Unit = {}) {
+        if (committing) return
+        committing = true
+        scope.launch {
+            try {
+                val started = withContext(Dispatchers.IO) {
+                    action().also { if (it) projects.startBatch() }
+                }
+                onResult(started)
+            } finally {
+                committing = false
+            }
+        }
+    }
 
     val jobs = projects.batchJobs
     val settings = batchSettings(
@@ -123,11 +142,8 @@ fun BatchWorkspace(
             notice = "先在左侧勾选要导出的照片。没应用边框的照片不会导出。"
             return
         }
-        // 手动勾回来的“已导出且设计没变”要真的再导一次：先摘掉那条旧任务，
-        // 否则 enqueueBatch 会按同一幂等键判成重复，用户点了却什么也没发生。
-        chosen.filter { it.unchangedExport != null }.forEach { row ->
-            row.unchangedExport?.let { old -> projects.removeBatchJob(old.id) }
-        }
+        // Replace matching completed records only in the same durable write as their new jobs.
+        val replaceIds = chosen.mapNotNull { it.unchangedExport?.id }.toSet()
         val preflight = projects.preflightBatch(designed)
         if (preflight.allUndesigned) {
             notice = "选中的 ${preflight.undesignedCount} 张都还没有应用边框，未创建任何任务。"
@@ -139,9 +155,12 @@ fun BatchWorkspace(
         } else {
             notice = null
         }
-        val added = projects.enqueueBatch(toEnqueue)
-        projects.startBatch()
-        FmLog.info("FM_DESKTOP_BATCH_START") { "selected=${selected.size} designed=$designed added=$added" }
+        val selectedCount = selected.size
+        commitAndRun(action = {
+            val added = projects.enqueueBatch(toEnqueue, replaceIds)
+            FmLog.info("FM_DESKTOP_BATCH_START") { "selected=$selectedCount designed=$designed added=$added" }
+            added > 0 || projects.batchLastSubmit?.hasPendingMatch == true
+        })
     }
 
     fun cancelRemaining() {
@@ -152,9 +171,13 @@ fun BatchWorkspace(
     fun retryFailed() {
         val ids = BatchQueueView.retryableIds(projects.batchJobs)
         if (ids.isEmpty()) return
-        ids.forEach { projects.retryBatch(it) }
-        projects.startBatch()
-        notice = "重试 ${ids.size} 项。"
+        var committed = 0
+        commitAndRun(action = {
+            committed = projects.retryBatchJobs(ids.toSet())
+            committed > 0
+        }) { started ->
+            notice = if (started) "重试 $committed 项。" else projects.batchError
+        }
     }
 
     Row(modifier = modifier.fillMaxSize()) {

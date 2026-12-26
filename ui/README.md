@@ -2,6 +2,8 @@
 
 原生 Windows/JVM 与 Android 使用共享 Compose 界面、项目模型、预设和任务队列。两端接入真实渲染实现；`FakeEngine` 仅用于明确的测试/示例路径，不能据其文件名推断产品仍使用占位导出。
 
+工程分层、队列写入规则、新旧文档路径和回退注意事项见[模块边界与批量导出](ARCHITECTURE.md)。
+
 ## 工具与入口
 
 版本以 `../scripts/native/toolchain.json` 为准：Kotlin 2.2.20、Compose 1.9.0、AGP 8.13.0、Gradle 8.14.3、JDK 21.0.8，JVM target 17；Android minSdk26/targetSdk36，仅打包完整的 arm64-v8a。

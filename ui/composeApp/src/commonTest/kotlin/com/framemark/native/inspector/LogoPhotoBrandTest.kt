@@ -1,6 +1,9 @@
 package com.framemark.native.inspector
 
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.catalog.logo.LogoBrand
+import com.framemark.native.catalog.logo.LogoCut
+import com.framemark.native.catalog.logo.LogoVersion
+import com.framemark.native.engine.contract.TextSlot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -199,7 +202,7 @@ class LogoPhotoBrandTest {
     @Test
     fun the_caption_never_takes_the_brand_row_text_as_the_photo_brand() {
         val brands = listOf(
-            com.framemark.native.inspector.LogoBrand(
+            com.framemark.native.catalog.logo.LogoBrand(
                 key = "sony",
                 label = "Sony",
                 cn = "索尼",

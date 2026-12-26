@@ -1,5 +1,12 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.logo.LogoBrand
+import com.framemark.native.catalog.logo.LogoCut
+import com.framemark.native.catalog.logo.LogoVersion
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

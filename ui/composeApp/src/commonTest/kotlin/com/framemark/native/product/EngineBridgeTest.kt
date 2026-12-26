@@ -1,7 +1,9 @@
 package com.framemark.native.product
 
+import com.framemark.native.engine.requireReadablePhotoOverride
+import com.framemark.native.engine.toDesignSnapshot
 import com.framemark.native.shell.toPhoneSnapshot
-import com.framemark.native.workflow.EngineFailure
+import com.framemark.native.engine.contract.EngineFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

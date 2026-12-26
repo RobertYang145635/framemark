@@ -11,10 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.library.LibraryPreview
-import com.framemark.native.library.LibraryPreviewLoader
-import com.framemark.native.workflow.DesignSnapshot
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.ui.preview.LibraryPreview
+import com.framemark.native.ui.preview.LibraryPreviewLoader
+import com.framemark.native.engine.contract.DesignSnapshot
 import com.framemark.native.workflow.NativeEngine
 import com.framemark.native.workflow.PreviewScratch
 import com.framemark.native.workflow.PreviewSuspension

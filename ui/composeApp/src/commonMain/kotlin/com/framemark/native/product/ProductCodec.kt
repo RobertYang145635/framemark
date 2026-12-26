@@ -72,21 +72,21 @@ internal fun decodeExport(raw: Any?, where: String): ExportSettings {
     )
 }
 
-private fun encodeAsset(asset: WatermarkAsset): String = buildString {
+private fun encodeAsset(asset: WatermarkAsset, inline: Boolean): String = buildString {
     append('{')
     append("\"name\":").append(ProductJson.quote(asset.name))
     append(",\"mimeType\":").append(ProductJson.quote(asset.mimeType))
     append(",\"widthPx\":").append(asset.widthPx)
     append(",\"heightPx\":").append(asset.heightPx)
     append(",\"sha256\":").append(ProductJson.quote(asset.sha256.lowercase()))
-    append(",\"data\":").append(ProductJson.quote(Base64Codec.encode(asset.bytes)))
+    if (inline) append(",\"data\":").append(ProductJson.quote(Base64Codec.encode(asset.bytes)))
     append('}')
 }
 
 private fun isSha256Hex(value: String): Boolean =
     value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
 
-internal fun decodeAsset(raw: Any?, where: String): WatermarkAsset {
+internal fun decodeAsset(raw: Any?, where: String, assets: DecodedAssets? = null): WatermarkAsset {
     val map = requireObject(raw, where)
     val name = map.requireString("name", where)
     if (name.isBlank()) throw ProductDecodeException("$where.name 为空")
@@ -97,7 +97,13 @@ internal fun decodeAsset(raw: Any?, where: String): WatermarkAsset {
     if (widthPx <= 0 || heightPx <= 0) throw ProductDecodeException("$where 尺寸无效：${widthPx}x$heightPx")
     val sha256 = map.requireString("sha256", where)
     if (!isSha256Hex(sha256)) throw ProductDecodeException("$where.sha256 不是 64 位十六进制")
-    val encoded = map.requireString("data", where)
+    if (assets != null && "data" in map) throw ProductDecodeException("$where 素材引用与内嵌数据冲突")
+    val bytes = assets?.watermark(sha256.lowercase())
+        ?: decodeWatermarkBytes(map.requireString("data", where), sha256, where)
+    return WatermarkAsset(name, mimeType, widthPx, heightPx, sha256.lowercase(), bytes)
+}
+
+internal fun decodeWatermarkBytes(encoded: String, sha256: String, where: String): ByteArray {
     if (encoded.length > WatermarkAsset.MAX_BASE64_CHARS) {
         throw ProductDecodeException("$where.data 超过 ${WatermarkAsset.MAX_BYTES / 1024 / 1024}MB 上限")
     }
@@ -114,10 +120,10 @@ internal fun decodeAsset(raw: Any?, where: String): WatermarkAsset {
     if (!actual.equals(sha256, ignoreCase = true)) {
         throw ProductDecodeException("$where 水印素材校验失败：记录 $sha256，实际 $actual")
     }
-    return WatermarkAsset(name, mimeType, widthPx, heightPx, sha256.lowercase(), bytes)
+    return bytes
 }
 
-private fun encodeOverlay(spec: ProjectWatermarkSpec): String = buildString {
+private fun encodeOverlay(spec: ProjectWatermarkSpec, assets: DocumentAssets?): String = buildString {
     append('{')
     append("\"anchor\":").append(spec.anchor)
     append(",\"width\":").append(ProductJson.number(spec.width))
@@ -126,11 +132,11 @@ private fun encodeOverlay(spec: ProjectWatermarkSpec): String = buildString {
     append(",\"dy\":").append(ProductJson.number(spec.dy))
     if (spec.rotation != 0f) append(",\"rotation\":").append(ProductJson.number(spec.rotation))
     if (spec.photoAspect != 1.5f) append(",\"photoAspect\":").append(ProductJson.number(spec.photoAspect))
-    append(",\"asset\":").append(encodeAsset(spec.asset))
+    append(",\"asset\":").append(encodeAsset(spec.asset, inline = assets == null))
     append('}')
 }
 
-internal fun decodeOverlay(raw: Any?, where: String): ProjectWatermarkSpec {
+internal fun decodeOverlay(raw: Any?, where: String, assets: DecodedAssets? = null): ProjectWatermarkSpec {
     val map = requireObject(raw, where)
     val anchor = map.requireInt("anchor", where)
     if (anchor !in 0..8) throw ProductDecodeException("$where.anchor 超出 0..8：$anchor")
@@ -150,7 +156,7 @@ internal fun decodeOverlay(raw: Any?, where: String): ProjectWatermarkSpec {
         throw ProductDecodeException("$where.photoAspect 超出 (0.01,20]：$photoAspect")
     }
     return ProjectWatermarkSpec(
-        decodeAsset(map["asset"], "$where.asset"),
+        decodeAsset(map["asset"], "$where.asset", assets),
         anchor,
         width,
         opacity,
@@ -161,7 +167,7 @@ internal fun decodeOverlay(raw: Any?, where: String): ProjectWatermarkSpec {
     )
 }
 
-internal fun encodeDesign(design: PhotoDesign): String = buildString {
+internal fun encodeDesign(design: PhotoDesign, assets: DocumentAssets? = null): String = buildString {
     append('{')
     append("\"cardId\":").append(ProductJson.quote(design.cardId))
     append(",\"styleId\":").append(design.styleId?.let(ProductJson::quote) ?: "null")
@@ -172,15 +178,15 @@ internal fun encodeDesign(design: PhotoDesign): String = buildString {
     append(",\"baseDesign\":").append(design.baseDesign)
     append(",\"params\":").append(ProductJson.encodeValues(design.params))
     append(",\"text\":").append(ProductJson.encodeValues(design.text))
-    append(",\"overlay\":").append(design.overlay?.let(::encodeOverlay) ?: "null")
+    append(",\"overlay\":").append(design.overlay?.let { encodeOverlay(it, assets) } ?: "null")
     // 空的图层栈不写这个键：没有自由画布的老文档保存后仍然逐字节不变。
     if (design.layers.isNotEmpty()) {
-        append(",\"layers\":").append(CanvasLayers.encodeJson(design.layers))
+        append(",\"layers\":").append(CanvasLayers.encodeJson(design.layers, assets))
     }
     append('}')
 }
 
-internal fun decodeDesign(raw: Any?, where: String): PhotoDesign {
+internal fun decodeDesign(raw: Any?, where: String, assets: DecodedAssets? = null): PhotoDesign {
     val map = requireObject(raw, where)
     val cardId = map.requireString("cardId", where)
     if (cardId.isBlank()) throw ProductDecodeException("$where.cardId 为空")
@@ -210,8 +216,8 @@ internal fun decodeDesign(raw: Any?, where: String): PhotoDesign {
     val logo = map.optionalString("logo", where)?.takeIf { it.isNotBlank() }
     val params = ProductJson.decodeValues(map["params"], "$where.params")
     val text = ProductJson.decodeValues(map["text"], "$where.text")
-    val overlay = map["overlay"]?.let { decodeOverlay(it, "$where.overlay") }
-    val layers = CanvasLayers.decode(map["layers"], "$where.layers")
+    val overlay = map["overlay"]?.let { decodeOverlay(it, "$where.overlay", assets) }
+    val layers = CanvasLayers.decode(map["layers"], "$where.layers", assets)
     // Derived, not trusted: a document cannot claim "default" while carrying edits.
     val design = PhotoDesign(
         cardId = cardId,
@@ -277,7 +283,7 @@ private fun decodePhoto(raw: Any?, where: String): PhotoRef {
 }
 
 internal object ProjectCodec {
-    fun encode(project: Project): String {
+    fun encode(project: Project, assets: DocumentAssets? = DocumentAssets.collect(project).takeIf { it.hasRepeats }): String {
         require(project.sharedDesign?.overlay == null) {
             "默认设计不得携带水印（水印按照片独立，只有“应用到全部”才会复制）"
         }
@@ -302,19 +308,22 @@ internal object ProjectCodec {
             fun writeDesigns(name: String, values: Map<String, PhotoDesign>) {
                 append(',').append(ProductJson.quote(name)).append(":{")
                 append(values.entries.sortedBy { it.key }.joinToString(",") { (photoId, design) ->
-                    ProductJson.quote(photoId) + ":" + encodeDesign(design)
+                    ProductJson.quote(photoId) + ":" + encodeDesign(design, assets)
                 })
                 append('}')
             }
             writeDesigns("designs", project.designs)
             if (project.canvasByPhoto.isNotEmpty()) writeDesigns("canvasByPhoto", project.canvasByPhoto)
             append(",\"sharedDesign\":")
-            append(project.sharedDesign?.let(::encodeDesign) ?: "null")
+            append(project.sharedDesign?.let { encodeDesign(it, assets) } ?: "null")
+            assets?.let { append(",\"assets\":").append(it.encode()) }
         }
-        return document(Documents.PROJECT, PROJECT_SCHEMA_VERSION, body)
+        val version = if (assets == null) PROJECT_SCHEMA_VERSION else RESOURCE_DOCUMENT_VERSION
+        return document(Documents.PROJECT, version, body)
     }
 
     fun decode(root: Map<String, Any?>): Project {
+        val assets = DecodedAssets.read(root)
         val id = root.requireString("id", "project")
         if (id.isBlank()) throw ProductDecodeException("project.id 为空")
         val photos = requireList(root["photos"] ?: throw ProductDecodeException("project.photos 缺失"), "project.photos")
@@ -331,7 +340,7 @@ internal object ProjectCodec {
             val raw = root[name] ?: return emptyMap()
             return requireObject(raw, "project.$name").mapValues { (photoId, value) ->
                 if (photoId !in photoIds) throw ProductDecodeException("project.$name 含未知照片：$photoId")
-                decodeDesign(value, "project.$name.$photoId")
+                decodeDesign(value, "project.$name.$photoId", assets)
             }
         }
         val designs = readDesigns("designs")
@@ -340,7 +349,7 @@ internal object ProjectCodec {
                 designs[photoId]?.let { it.cardId != CANVAS_ID } == true
         }
         val sharedDesign = root["sharedDesign"]?.let { raw ->
-            val design = decodeDesign(raw, "project.sharedDesign")
+            val design = decodeDesign(raw, "project.sharedDesign", assets)
             if (design.overlay != null) {
                 throw ProductDecodeException(
                     "project.sharedDesign 不得携带水印（水印按照片独立，只有“应用到全部”才会复制）",
@@ -435,21 +444,37 @@ internal object PresetCodec {
 }
 
 internal object BatchCodec {
-    fun encode(queue: BatchQueue): String =
-        document(Documents.BATCH, BATCH_SCHEMA_VERSION, "\"jobs\":[" + queue.jobs.joinToString(",") { encodeJob(it) } + "]")
+    fun encode(queue: BatchQueue, assets: DocumentAssets? = DocumentAssets.collect(queue).takeIf { it.hasRepeats }): String =
+        encodeWithTable(queue, assets, null)
+
+    fun encodeProgress(queue: BatchQueue, pack: BatchAssetFile.Reference): String =
+        encodeWithTable(queue, pack.inputs, pack.sha)
+
+    private fun encodeWithTable(queue: BatchQueue, assets: DocumentAssets?, reference: String?): String {
+        val body = buildString {
+            append("\"jobs\":[")
+            queue.jobs.joinTo(this, ",") { encodeJob(it, assets) }
+            append(']')
+            if (reference != null) append(",\"assetPackSha256\":").append(ProductJson.quote(reference))
+            else assets?.let { append(",\"assets\":").append(it.encode()) }
+        }
+        val version = if (assets == null) BATCH_SCHEMA_VERSION else RESOURCE_DOCUMENT_VERSION
+        return document(Documents.BATCH, version, body)
+    }
 
     fun decode(root: Map<String, Any?>): BatchQueue {
+        val assets = DecodedAssets.read(root)
         val raw = requireList(root["jobs"] ?: throw ProductDecodeException("batch.jobs 缺失"), "batch.jobs")
         val ids = HashSet<String>()
         val jobs = raw.mapIndexed { index, entry ->
-            val job = decodeJob(entry, "batch.jobs[$index]")
+            val job = decodeJob(entry, "batch.jobs[$index]", assets)
             if (!ids.add(job.id)) throw ProductDecodeException("batch.jobs 含重复任务 id：${job.id}")
             job
         }
         return BatchQueue(jobs)
     }
 
-    private fun encodeJob(job: BatchJob): String = buildString {
+    private fun encodeJob(job: BatchJob, assets: DocumentAssets?): String = buildString {
         append('{')
         append("\"id\":").append(ProductJson.quote(job.id))
         append(",\"photoPath\":").append(job.photoPath?.let(ProductJson::quote) ?: "null")
@@ -459,10 +484,14 @@ internal object BatchCodec {
     job.capturedAt?.takeIf { it.isNotBlank() }?.let {
         append(",\"capturedAt\":").append(ProductJson.quote(it))
     }
-        append(",\"design\":").append(encodeDesign(job.design))
-        append(",\"overlay\":").append(job.overlay?.let(::encodeOverlay) ?: "null")
+        append(",\"design\":").append(encodeDesign(job.design, assets))
+        append(",\"overlay\":").append(job.overlay?.let { encodeOverlay(it, assets) } ?: "null")
         append(",\"export\":").append(encodeExport(job.exportSettings))
         append(",\"status\":").append(ProductJson.quote(job.status.name))
+        if (job.gallery.status != GalleryStatus.LocalOnly) {
+            append(",\"galleryStatus\":").append(ProductJson.quote(job.gallery.status.name))
+            job.gallery.uri?.let { append(",\"galleryUri\":").append(ProductJson.quote(it)) }
+        }
         append(",\"attempts\":").append(job.attempts)
         append(",\"outputPath\":").append(job.outputPath?.let(ProductJson::quote) ?: "null")
         append(",\"nameIndex\":").append(job.nameIndex?.toString() ?: "null")
@@ -480,7 +509,7 @@ internal object BatchCodec {
         append('}')
     }
 
-    private fun decodeJob(raw: Any?, where: String): BatchJob {
+    private fun decodeJob(raw: Any?, where: String, assets: DecodedAssets?): BatchJob {
         val map = requireObject(raw, where)
         val id = map.requireString("id", where)
         if (id.isBlank()) throw ProductDecodeException("$where.id 为空")
@@ -489,12 +518,17 @@ internal object BatchCodec {
         val statusId = map.requireString("status", where)
         val status = BatchJobStatus.entries.firstOrNull { it.name == statusId }
             ?: throw ProductDecodeException("$where.status 不支持：$statusId")
+        val galleryStatus = map.optionalString("galleryStatus", where)?.let { key ->
+            GalleryStatus.entries.firstOrNull { it.name == key }
+                ?: throw ProductDecodeException("$where.galleryStatus 不支持：$key")
+        } ?: GalleryStatus.LocalOnly
+        val gallery = GalleryPublication(galleryStatus, map.optionalString("galleryUri", where))
         val attempts = map.optionalInt("attempts", where) ?: 0
         if (attempts < 0) throw ProductDecodeException("$where.attempts 为负")
-        val design = decodeDesign(map["design"], "$where.design")
+        val design = decodeDesign(map["design"], "$where.design", assets)
         // The overlay field is authoritative; an overlay still inside the design is
         // lifted instead of dropped so a legacy/buggy writer cannot lose the mark.
-        val overlay = map["overlay"]?.let { decodeOverlay(it, "$where.overlay") } ?: design.overlay
+        val overlay = map["overlay"]?.let { decodeOverlay(it, "$where.overlay", assets) } ?: design.overlay
         val nameIndex = map.optionalInt("nameIndex", where)
         if (nameIndex != null && nameIndex < 1) throw ProductDecodeException("$where.nameIndex 小于 1")
         val outputDirectory = map.optionalString("outputDirectory", where)
@@ -536,6 +570,7 @@ internal object BatchCodec {
             createdAt = map.optionalLong("createdAt", where) ?: 0,
             startedAt = map.optionalLong("startedAt", where),
             finishedAt = map.optionalLong("finishedAt", where),
+            gallery = gallery,
         )
     }
 }

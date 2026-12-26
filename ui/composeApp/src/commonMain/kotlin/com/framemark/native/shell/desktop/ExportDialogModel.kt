@@ -3,7 +3,7 @@ package com.framemark.native.shell.desktop
 import com.framemark.native.workflow.ExportNaming
 import com.framemark.native.product.ExportFormat
 import com.framemark.native.product.ExportSizeMode
-import com.framemark.native.workflow.ImageRect
+import com.framemark.native.engine.contract.ImageRect
 import kotlin.math.roundToInt
 
 /**

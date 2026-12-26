@@ -1,5 +1,6 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.InspectorControl
 import com.framemark.native.product.ExportSizeMode
 import kotlin.math.ceil
 import kotlin.math.max
@@ -38,6 +39,20 @@ data class OutputPixels(val width: Int, val height: Int) {
  * 采样长边都无关；预览帧只用来在参数族未知的卡片上兜底（见 [measuredCanvas]）。
  */
 object OutputSize {
+
+    /** Match e4-hand's free_canvas::layout before applying an export long edge. */
+    fun freeCanvas(photoWidthPx: Int, photoHeightPx: Int, params: Map<String, Any?>): OutputPixels? {
+        if (photoWidthPx <= 0 || photoHeightPx <= 0) return null
+        val inset = when (params["frameMode"]) {
+            null, "none" -> 0f
+            else -> {
+                val percent = params["frameInsetPct"]?.toString()?.toFloatOrNull()?.takeIf { it.isFinite() }
+                (percent ?: 4f).coerceIn(0f, 12f) / 100f
+            }
+        }
+        val photoFraction = 1f - 2f * inset
+        return OutputPixels(roundPx(photoWidthPx / photoFraction), roundPx(photoHeightPx / photoFraction))
+    }
 
     /** 引擎 `brand_footer.rs:133` 的底部留白地板：短边 × 8.5%。 */
     const val FOOTER_FLOOR_OF_SHORT_SIDE = 0.085f

@@ -57,12 +57,12 @@ import com.framemark.native.LaunchOptions
 import com.framemark.native.inspector.InspectorDataSource
 import com.framemark.native.inspector.InspectorLoadState
 import com.framemark.native.inspector.InspectorModelFactory
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryDataSource
 import com.framemark.native.library.LibraryIndex
 import com.framemark.native.library.LibraryLoadState
 import com.framemark.native.product.CANVAS_ID
-import com.framemark.native.product.toDesignSnapshot
+import com.framemark.native.engine.toDesignSnapshot
 import com.framemark.native.shell.AboutPolicy
 import com.framemark.native.shell.AboutSubPage
 import com.framemark.native.shell.phone.phoneCanvasEditing
@@ -86,17 +86,17 @@ import com.framemark.native.workflow.BatchCandidate
 import com.framemark.native.inspector.textSlotNavEntries
 import com.framemark.native.workflow.isEditableTextSlot
 import com.framemark.native.workflow.SlotGeometryProbe
-import com.framemark.native.workflow.BatchPreflight
-import com.framemark.native.workflow.batchPreflight
+import com.framemark.native.workflow.batch.BatchPreflight
+import com.framemark.native.workflow.batch.batchPreflight
 import com.framemark.native.workflow.BatchRunner
-import com.framemark.native.workflow.BatchScreen
+import com.framemark.native.shell.batch.BatchScreen
 import com.framemark.native.workflow.DesignSession
-import com.framemark.native.workflow.DesignSnapshot
+import com.framemark.native.engine.contract.DesignSnapshot
 import com.framemark.native.workflow.NativeEngine
 import com.framemark.native.workflow.OnboardingState
-import com.framemark.native.workflow.OverlaySpec
+import com.framemark.native.engine.contract.OverlaySpec
 import com.framemark.native.workflow.PhonePhotoBatchQueue
-import com.framemark.native.workflow.PhotoBatchScreen
+import com.framemark.native.shell.batch.PhotoBatchScreen
 import com.framemark.native.workflow.PhotoSelection
 import com.framemark.native.workflow.PhotoTray
 import com.framemark.native.workflow.PresetStore
@@ -286,8 +286,9 @@ fun PhoneShell() {
     val batchQueue = remember(store) {
         PhonePhotoBatchQueue(store.fileSystem, cardLookup = { id: String -> currentCards.firstOrNull { it.id == id } })
     }
+    var batchSubmitting by remember(batchQueue) { mutableStateOf(false) }
     LaunchedEffect(batchQueue) {
-        batchQueue.load()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { batchQueue.load() }
         // W3 crash-window evidence (debug-only): auto-start the per-photo queue so
         // an existing Queued job drives the commit pipeline without UI interaction.
         // LaunchOptions.queueAutoStart is set only inside `if (BuildConfig.DEBUG)`.
@@ -374,20 +375,27 @@ fun PhoneShell() {
      * per-photo bindings only; historical queue rows are untouched (M01 rule 5).
      */
     fun submitAndOpenPhotoBatch(preflight: BatchPreflight? = null) {
-        // `selected` is the whole selection the user asked for, not just the designed
-        // subset: the sheet must be able to show 无设计未加入 next to what it queued.
-        val report = batchQueue.submit(
-            buildPhotoBatch(),
-            selected = store.photos.size,
-            undesigned = preflight?.undesignedCount ?: 0,
-        )
-        photoBatchOpen = true
-        report.rejected.firstOrNull()?.let { (name, why) -> watermarkError = "$name：$why" }
-        FmLog.info("FM_PHOTO_BATCH") {
-            "open photos=${store.photos.size} selected=${report.selected} " +
-                "added=${report.added} duplicate=${report.duplicates} " +
-                "undesigned=${report.undesigned} rejected=${report.rejected.size} " +
-                "reconciled=${report.reconciled} rows=${batchQueue.rows().size}"
+        if (batchSubmitting) return
+        // Snapshot the user's selection on the UI thread before any other edits can arrive.
+        val candidates = buildPhotoBatch()
+        val selected = store.photos.size
+        batchSubmitting = true
+        shellScope.launch {
+            try {
+                val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    batchQueue.submit(candidates, selected, preflight?.undesignedCount ?: 0)
+                }
+                photoBatchOpen = true
+                report.rejected.firstOrNull()?.let { (name, why) -> watermarkError = "$name：$why" }
+                FmLog.info("FM_PHOTO_BATCH") {
+                    "open photos=$selected selected=${report.selected} " +
+                        "added=${report.added} duplicate=${report.duplicates} " +
+                        "undesigned=${report.undesigned} rejected=${report.rejected.size} " +
+                        "reconciled=${report.reconciled} rows=${batchQueue.queue.jobs.size}"
+                }
+            } finally {
+                batchSubmitting = false
+            }
         }
     }
 
@@ -1537,25 +1545,3 @@ internal fun HintCard(text: String) {
             .padding(FmSpacing.lg),
     )
 }
-
-@Composable
-internal fun Tag(
-    text: String,
-    modifier: Modifier = Modifier,
-    onSurface: Boolean = false,
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(FmRadii.pill))
-            .background(if (onSurface) FmPalette.surface.copy(alpha = 0.86f) else FmPalette.surfaceMuted)
-            .padding(horizontal = FmSpacing.sm, vertical = 3.dp),
-    ) {
-        Text(
-            text = text,
-            style = FmType.labelSmall,
-            color = if (onSurface) FmPalette.onSurfaceSecondary else FmPalette.onSurfaceMuted,
-            maxLines = 1,
-        )
-    }
-}
-

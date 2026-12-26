@@ -1,10 +1,10 @@
 package com.framemark.native.verify
 
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.inspector.InspectorControl
-import com.framemark.native.inspector.InspectorSection
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import com.framemark.native.product.BatchJobStatus
 import com.framemark.native.workflow.JvmProductFileSystem
 import com.framemark.native.product.LegacyDocuments

@@ -1,5 +1,9 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -62,7 +66,7 @@ class TextSlotFocusRoutingTest {
 
     @Test
     fun the_reported_key_is_the_stage_slot_key_the_renderer_reports() {
-        val slot = com.framemark.native.workflow.TextSlot(
+        val slot = com.framemark.native.engine.contract.TextSlot(
             id = "row-1",
             text = "样例文字",
             x = 10.0,

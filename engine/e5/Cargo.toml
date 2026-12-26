@@ -3,6 +3,7 @@ name = "fm-e5"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license-file = "../../LICENSE"
 description = "E5 bench: JPEG/PNG encode parity, EXIF write/readback, TIFF->PNG, RSS/commit sampling"
 
 # Own workspace root, like T1c/E2a/E2b; the main engine crate is untouched.

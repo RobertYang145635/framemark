@@ -24,7 +24,7 @@ import com.framemark.native.product.PhotoDesign
 import com.framemark.native.product.ProjectWatermarkSpec
 import com.framemark.native.product.WatermarkAsset
 import com.framemark.native.shell.phone.PreviewGeo
-import com.framemark.native.workflow.ImageRect
+import com.framemark.native.engine.contract.ImageRect
 import com.framemark.native.theme.FrameMarkTheme
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream

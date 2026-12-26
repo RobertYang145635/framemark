@@ -1,5 +1,6 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.TextSlot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf

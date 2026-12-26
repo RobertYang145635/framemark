@@ -1,5 +1,7 @@
-package com.framemark.native.library
+package com.framemark.native.ui.preview
 
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.product.CANVAS_ID
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,7 +56,7 @@ fun LibraryPreview(
     modifier: Modifier = Modifier,
 ) {
     // A canvas belongs to a project. Only border templates have sample artwork.
-    if (card.id == CanvasMode.id) {
+    if (card.id == CANVAS_ID) {
         Box(
             modifier.clip(RoundedCornerShape(FmRadii.tile)).background(FmPalette.surfaceMuted),
             contentAlignment = Alignment.Center,

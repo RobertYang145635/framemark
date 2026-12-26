@@ -1,5 +1,6 @@
 package com.framemark.native.library
 
+import com.framemark.native.catalog.model.LibraryCard
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,4 +1,14 @@
-package com.framemark.native.workflow
+package com.framemark.native.shell.project
+
+import com.framemark.native.workflow.ProjectHolder
+import com.framemark.native.workflow.WorkflowEnv
+import com.framemark.native.workflow.FmSheet
+import com.framemark.native.workflow.SheetFieldLabel
+import com.framemark.native.workflow.SheetTitle
+import com.framemark.native.workflow.PrimaryButton
+import com.framemark.native.workflow.GhostButton
+import com.framemark.native.workflow.SheetNote
+import com.framemark.native.workflow.SheetTextField
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,8 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.library.LibraryPreview
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.ui.preview.LibraryPreview
 import com.framemark.native.product.ProjectPreset
 import com.framemark.native.product.NoticeText
 import com.framemark.native.workflow.PresetTransfer

@@ -1,5 +1,7 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.logo.LogoBrand
+import com.framemark.native.catalog.logo.LogoBrandCatalog
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals

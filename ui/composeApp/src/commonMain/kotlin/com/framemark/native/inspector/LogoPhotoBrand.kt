@@ -1,7 +1,9 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.logo.LogoBrand
+import com.framemark.native.catalog.logo.LogoVersion
 import com.framemark.native.product.PhotoBrandKeys
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 
 /**
  * 自动匹配 = **按照片的品牌**（演示稿 `logo.js` `lgAutoBrand()` / `lgPaneLive()`）：
@@ -59,7 +61,7 @@ internal object LogoPhotoBrand {
 
     /**
      * 说明行里的「照片品牌」：**只**认渲染器按片解析的结果
-     * （[com.framemark.native.product.PhotoBrandHint.brandKey]）。
+     * （[com.framemark.native.engine.PhotoBrandHint.brandKey]）。
      *
      * 引擎报告的品牌行文字不能拿来当照片品牌：没有 EXIF 的照片，那一行是卡片样张
      * （「SONY」）或用户手填的署名（「QA54-ALPHA」），而引擎画的字标来自照片自己的
@@ -117,20 +119,7 @@ internal object LogoPhotoBrand {
         )
     }
 
-    /**
-     * 自动匹配画的字标：先用品牌自己的 app-logo（`<key>_black`，引擎
-     * `brand.rs` 走的就是这本 `logos/` 目录），没有就退回
-     * `LogoBrand.stemFor(null)`（canonical version 的第一枚 cut）。
-     */
-    fun autoCutKey(brand: LogoBrand): String? {
-        val stems = listOf("${brand.key}_black", "${brand.key}_white")
-        for (stem in stems) {
-            for (version in brand.versions) {
-                version.cuts.firstOrNull { it.assetKey == stem }?.let { return it.assetKey }
-            }
-        }
-        return brand.stemFor(null)
-    }
+    fun autoCutKey(brand: LogoBrand): String? = brand.autoCutKey()
 
     /**
      * 这一行 slot 的语义名。两种 id 都见过：`hand:wm-classic:make`（2 段）与

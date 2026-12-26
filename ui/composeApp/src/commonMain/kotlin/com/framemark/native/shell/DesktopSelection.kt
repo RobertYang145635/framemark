@@ -1,6 +1,6 @@
 package com.framemark.native.shell
 
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 
 /**
  * 恢复工程时右栏要「点亮」的那张卡。

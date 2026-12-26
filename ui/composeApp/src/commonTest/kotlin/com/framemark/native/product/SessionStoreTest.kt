@@ -1,6 +1,7 @@
 package com.framemark.native.product
 
-import com.framemark.native.workflow.SampleFormat
+import com.framemark.native.workflow.storage.PlatformFileSystem
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.workflow.WorkflowPlatform
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

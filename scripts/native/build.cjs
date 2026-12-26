@@ -48,6 +48,12 @@ const DESKTOP_REQUIRED_CLASSES = [
 // log assertion are needed: the flag prevents the reuse, the assertion proves it.
 const DESKTOP_CACHE_TASK = 'compileKotlinDesktop'
 
+// The Android and desktop resource pipelines are separate. Check the actual archives.
+const PROJECT_LICENSE_ENTRY = 'licenses/FrameMark.txt'
+function hasProjectLicense (entries) {
+  return entries.filter((entry) => entry === PROJECT_LICENSE_ENTRY).length === 1
+}
+
 // The JNI shim and its packaging declarations are compiled into the app, not
 // into the Rust static libraries. Fingerprint this boundary independently.
 const ANDROID_PACKAGE_SOURCE_INPUTS = [
@@ -1722,7 +1728,8 @@ async function main (options) {
     const classRootQaFiles = fs.existsSync(releaseClassRoot)
       ? ['verify', 'qaenv'].flatMap((name) => listFiles(path.join(releaseClassRoot, 'com', 'framemark', 'native', name))).filter((file) => file.endsWith('.class'))
       : []
-    const jarSurfaceOk = jarList.status === 'PASS' && jarEntries.length > 0 && qaEntries.length === 0 && mainClassEntry && classRootQaFiles.length === 0
+    const projectLicense = hasProjectLicense(jarEntries)
+    const jarSurfaceOk = jarList.status === 'PASS' && projectLicense && qaEntries.length === 0 && mainClassEntry && classRootQaFiles.length === 0
     gates.push(requiredCheck('release-jar-surface', jarSurfaceOk ? 'PASS' : 'FAIL', JSON.stringify({
       jar: path.relative(ARTIFACT_ROOT, releaseJarPath).replaceAll(path.sep, '/'),
       sha256: productJar?.sha256 || null,
@@ -1730,8 +1737,11 @@ async function main (options) {
       verifyQaenvEntries: qaEntries.length,
       verifyQaenvExamples: qaEntries.slice(0, 5),
       mainClassEntry,
+      projectLicense,
       classRootQaClassFiles: classRootQaFiles.length,
-      ...(jarSurfaceOk ? {} : { hint: 'rebuild the product jar with -PfmQaSurface=false and keep the verify/qaenv packages out of the packaged class tree' })
+      ...(jarSurfaceOk ? {} : { hint: projectLicense
+        ? 'rebuild the product jar with -PfmQaSurface=false and keep the verify/qaenv packages out of the packaged class tree'
+        : `expected one ${PROJECT_LICENSE_ENTRY} in the desktop jar` })
     })))
 
     // 3b. release-qa-surface-tokens: the name regex above only knows the two
@@ -1866,6 +1876,7 @@ async function main (options) {
         if (!fs.existsSync(input)) throw new Error(`staging input is missing: ${input}`)
       }
       fs.mkdirSync(stagingDir, { recursive: true })
+      fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(stagingDir, 'LICENSE'))
 
       // jlink runtime: the exact module set the rc10 packaging recipe used.
       const jlinkOutput = path.join(tmpRoot, 'jlink-runtime')
@@ -2151,9 +2162,11 @@ function findReleaseApk (gradleOutputRoot) {
 }
 
 async function verifyApk (id, apk, tools, step, expectedApplicationId = 'com.framemark.native', hint = null) {
-  const jarResult = await step(`${id}-entries`, 'Inspect APK native library entries', (logFile) => runProcess(path.join(tools.javaHome, 'bin', 'jar.exe'), ['tf', apk], { cwd: ROOT, env: process.env, logFile, timeoutMs: 30000 }))
+  const jarResult = await step(`${id}-entries`, 'Inspect APK native libraries and project license', (logFile) => runProcess(path.join(tools.javaHome, 'bin', 'jar.exe'), ['tf', apk], { cwd: ROOT, env: process.env, logFile, timeoutMs: 30000 }))
   if (jarResult.status !== 'PASS') return requiredCheck(id, 'FAIL', `could not inspect APK: ${apk}${hint ? `; ${hint}` : ''}`)
-  const native = jarResult.stdout.split(/\r?\n/).filter((line) => /^lib\/[^/]+\/.*\.so$/i.test(line))
+  const entries = jarResult.stdout.split(/\r?\n/)
+  if (!hasProjectLicense(entries)) return requiredCheck(id, 'FAIL', `expected one ${PROJECT_LICENSE_ENTRY} in the APK`)
+  const native = entries.filter((line) => /^lib\/[^/]+\/.*\.so$/i.test(line))
   const abis = [...new Set(native.map((line) => line.split('/')[1]))].sort()
   const hasEngine = native.includes('lib/arm64-v8a/libframemark_engine.so')
   const onlyArm64 = abis.length === 1 && abis[0] === CONFIG.targets.androidAbi && hasEngine
@@ -2558,6 +2571,7 @@ module.exports = {
   desktopClassRoot,
   enumerateDebugGuardedIntentHooks,
   findQaSurfaceSources,
+  hasProjectLicense,
   parseChecksumLines,
   purgePublishableDeliverables,
   qaSurfaceClassOffenders,

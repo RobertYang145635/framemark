@@ -67,10 +67,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.library.LibraryPreview
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.ui.preview.LibraryPreview
+import com.framemark.native.ui.preview.LibraryPreviewLoader
 import com.framemark.native.shell.ExifSlotHintLayer
 import com.framemark.native.shell.canvas.CanvasPreview
 import com.framemark.native.shell.phone.PhoneHoldCompareChip
@@ -86,14 +86,14 @@ import com.framemark.native.theme.FmSpacing
 import com.framemark.native.theme.FmType
 import com.framemark.native.theme.fmTweenSpec
 import com.framemark.native.workflow.DesignSession
-import com.framemark.native.workflow.DesignSnapshot
-import com.framemark.native.workflow.ImageRect
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.ImageRect
 import com.framemark.native.workflow.NativeEngine
-import com.framemark.native.workflow.NativeStagePreview
-import com.framemark.native.workflow.PhotoThumbnail
+import com.framemark.native.shell.preview.NativeStagePreview
+import com.framemark.native.ui.preview.PhotoThumbnail
 import com.framemark.native.workflow.PhotoTray
 import com.framemark.native.workflow.PrimaryButton
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.TrayPhoto
 import com.framemark.native.workflow.WatermarkSpec
 import com.framemark.native.workflow.WorkflowEnv
@@ -180,7 +180,7 @@ internal fun StageArea(
     /** 这套边框这一张照片上有没有「缺参数」的占位要画（进过文字页后为 false）。 */
     showExifSlotHints: Boolean = false,
     /** 渲染报告里的文字行，用来定位缺口；与 `showExifSlotHints` 一起决定画不画。 */
-    textSlots: List<com.framemark.native.workflow.TextSlot> = emptyList(),
+    textSlots: List<com.framemark.native.engine.contract.TextSlot> = emptyList(),
     /** 缺值行对应的示例文案（淡灰占位），键是 slot key。 */
     exifSamples: Map<String, String> = emptyMap(),
     /**

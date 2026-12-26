@@ -1,15 +1,15 @@
 package com.framemark.native.product
 
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.workflow.DesignSnapshot
-import com.framemark.native.workflow.EngineFailure
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.EngineFailure
 import com.framemark.native.product.ExportFormat
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.workflow.NativeEngine
-import com.framemark.native.workflow.NativeImage
-import com.framemark.native.workflow.NativeRenderApi
-import com.framemark.native.workflow.OverlaySpec
-import com.framemark.native.workflow.SampleFormat
+import com.framemark.native.engine.contract.NativeImage
+import com.framemark.native.engine.contract.NativeRenderApi
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.workflow.WorkflowEnv
 import com.framemark.native.workflow.WorkflowPlatform
 import kotlinx.coroutines.runBlocking

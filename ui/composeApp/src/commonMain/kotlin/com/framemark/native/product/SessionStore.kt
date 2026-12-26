@@ -1,20 +1,9 @@
 package com.framemark.native.product
 
-import com.framemark.native.workflow.WorkflowPlatform
-
 /**
- * The largest document any [SessionStore] read will materialise.
- *
- * The limit is derived from what a document can really contain: a design embeds
- * its watermark (**[WatermarkAsset.MAX_BYTES]**, 32 MiB) as base64 inside the JSON,
- * so one watermarked photo contributes about 43 MiB. 50 MiB is therefore far above
- * any real project (a typical PNG signature is well under 1 MiB, and dozens of
- * photos stay in the single-digit MiB range) while still being far below a single
- * corrupted download / copied video that a bad sync or a hand-edited file name can
- * drop on the document path. The read stops at `limit + 1` bytes, so an oversized
- * file is refused with [StoreCodes.IO_READ] instead of OOM-killing the app; the
- * same value bounds the portable preset file in
- * `com.framemark.native.workflow.PresetTransfer`.
+ * Document size bound shared with preset transfer. One 32 MiB asset can require about
+ * 43 MiB in Base64. Resource tables remove repeated copies, but a collection of distinct
+ * images may still exceed the limit. Bounded reads stop at limit + 1 bytes.
  */
 const val MAX_DOCUMENT_BYTES: Int = 50 * 1024 * 1024
 
@@ -112,42 +101,6 @@ interface ProductFileSystem {
     fun delete(path: String): Boolean
 }
 
-/**
- * Bridges the existing [WorkflowPlatform] read/write hooks into the store. The two
- * operations it does not expose (atomic replace, delete) are supplied by the
- * caller from its file API; wiring them into `AndroidWorkflowPlatform` /
- * `DesktopWorkflowPlatform` belongs to the UI slice.
- */
-class PlatformFileSystem(
-    private val platform: WorkflowPlatform,
-    private val replaceFile: (from: String, to: String) -> Boolean,
-    private val deleteFile: (path: String) -> Boolean,
-) : ProductFileSystem {
-    override val dataDir: String get() = platform.dataDir
-
-    override fun exists(path: String): Boolean = platform.exists(path)
-
-    override fun readText(path: String): String? = platform.readTextFile(path)
-
-    override fun readBytes(path: String): ByteArray? = platform.readBytes(path)
-
-    /**
-     * This adapter forwards to a platform abstraction that already holds the bytes
-     * (a fake platform, or a bridge-backed one), so the digest is taken from
-     * [readBytes]. The real targets use [JvmProductFileSystem]/[AndroidProductFileSystem]
-     * and get the streaming default.
-     */
-    override fun sha256Of(path: String): String? = readBytes(path)?.let(Sha256::hex)
-
-    override fun writeBytes(path: String, bytes: ByteArray): Boolean = platform.writeBytes(path, bytes)
-
-    override fun fileSize(path: String): Long = platform.fileSize(path)
-
-    override fun rename(from: String, to: String): Boolean = replaceFile(from, to)
-
-    override fun delete(path: String): Boolean = deleteFile(path)
-}
-
 enum class DocumentKind(
     val documentId: String,
     val fileName: String,
@@ -209,13 +162,75 @@ class SessionStore(
         require(maxDocumentBytes > 0) { "文档上限必须为正数" }
     }
 
-    fun documentPath(kind: DocumentKind): String = join(fs.dataDir, kind.fileName)
+    private fun originalPath(kind: DocumentKind) = join(fs.dataDir, kind.fileName)
+
+    private fun resourcePath(kind: DocumentKind) = originalPath(kind).removeSuffix(".json") + ".v2.json"
+
+    /** Keep the last v1 snapshot intact. Once v2 exists it wins, even if unreadable. */
+    fun documentPath(kind: DocumentKind): String =
+        if ((kind == DocumentKind.Project || kind == DocumentKind.Batch) && fs.exists(resourcePath(kind))) {
+            resourcePath(kind)
+        } else {
+            originalPath(kind)
+        }
+
+    private fun <T> readDocument(kind: DocumentKind, block: (String) -> StoreResult<T>): StoreResult<T> {
+        val path = try {
+            val chosen = documentPath(kind)
+            if (kind == DocumentKind.Batch && chosen == originalPath(kind) && fs.exists(batchAssetPath)) {
+                return failed(StoreCodes.IO_READ, "批量队列主文件缺失，已停止读取旧记录", resourcePath(kind))
+            }
+            chosen
+        } catch (t: Exception) {
+            return failed(StoreCodes.IO_READ, "无法确定文档位置：${t.message}", originalPath(kind), cause = t)
+        }
+        val result = block(path)
+        if (result == StoreResult.Missing && path != originalPath(kind)) {
+            return failed(StoreCodes.IO_READ, "读取时新版文档已移走，未回退旧数据", path)
+        }
+        return result
+    }
+
+    /** Serialize the format switch under the original document's write lock. Never downgrade
+     * after the last repeated image is removed. Older clients can only touch the v1 file. */
+    private fun <T> saveWithAssets(
+        kind: DocumentKind,
+        model: T,
+        collect: (T) -> DocumentAssets,
+        encode: (T, DocumentAssets?) -> String,
+        decode: (Map<String, Any?>) -> T,
+        copyTo: String? = null,
+    ): StoreResult<Unit> {
+        val original = copyTo ?: originalPath(kind)
+        return synchronized(DocumentWriteLocks.forPath(original)) {
+            val resources = try {
+                collect(model)
+            } catch (t: Exception) {
+                return@synchronized failed(StoreCodes.IO_WRITE, "无法整理素材：${t.message}", original, cause = t)
+            }
+            // Lower bound avoids allocating a giant Base64 string for oversized unique assets.
+            if (resources.minimumBytes > maxDocumentBytes) {
+                return@synchronized failed(StoreCodes.IO_WRITE, "文档素材超过 ${limitLabel(maxDocumentBytes)} 上限", original)
+            }
+            val hasV2 = try {
+                copyTo == null && fs.exists(resourcePath(kind))
+            } catch (t: Exception) {
+                return@synchronized failed(StoreCodes.IO_WRITE, "无法确定文档位置：${t.message}", original, cause = t)
+            }
+            val indexed = resources.hasRepeats || hasV2
+            val path = if (indexed && copyTo == null) resourcePath(kind) else original
+            val validate: ((Map<String, Any?>) -> Unit)? = if (indexed && !hasV2) {
+                { root -> check(decode(root) == model) { "新版文档重读不一致" } }
+            } else null
+            saveAtLocked(path, { encode(model, resources.takeIf { indexed }) }, validate)
+        }
+    }
 
     /** Raw text of a document, for callers that must tell legacy from product. */
-    fun documentText(kind: DocumentKind): StoreResult<String> = readTextAt(documentPath(kind))
+    fun documentText(kind: DocumentKind): StoreResult<String> = readDocument(kind, ::readTextAt)
 
     fun saveProject(project: Project): StoreResult<Unit> =
-        saveAt(documentPath(DocumentKind.Project), { ProjectCodec.encode(project) })
+        saveWithAssets(DocumentKind.Project, project, DocumentAssets.Companion::collect, ProjectCodec::encode, ProjectCodec::decode)
 
     /**
      * Writes the project to an explicit [path] instead of the canonical document.
@@ -226,10 +241,11 @@ class SessionStore(
      * a copy that would be refused as a document is refused here too.
      */
     fun saveProjectCopy(project: Project, path: String): StoreResult<Unit> =
-        saveAt(path, { ProjectCodec.encode(project) })
+        saveWithAssets(DocumentKind.Project, project, DocumentAssets.Companion::collect,
+            ProjectCodec::encode, ProjectCodec::decode, path)
 
     fun loadProject(): StoreResult<Project> =
-        loadAt(documentPath(DocumentKind.Project), DocumentKind.Project, ProjectCodec::decode)
+        readDocument(DocumentKind.Project) { loadAt(it, DocumentKind.Project, ProjectCodec::decode) }
 
     fun savePresets(presets: List<ProjectPreset>): StoreResult<Unit> =
         saveAt(documentPath(DocumentKind.PresetLibrary), { PresetCodec.encodeLibrary(presets) })
@@ -380,11 +396,44 @@ class SessionStore(
         return StoreResult.Ok(requireNotNull(finalPresets))
     }
 
-    fun saveBatch(queue: BatchQueue): StoreResult<Unit> =
-        saveAt(documentPath(DocumentKind.Batch), { BatchCodec.encode(queue) })
+    private val batchAssetPath: String get() = join(fs.dataDir, "batch-queue.v2.assets.json")
+    private val batchAssets by lazy { BatchAssetFile(fs, batchAssetPath, maxDocumentBytes) }
 
-    fun loadBatch(): StoreResult<BatchQueue> =
-        loadAt(documentPath(DocumentKind.Batch), DocumentKind.Batch, BatchCodec::decode)
+    private inline fun <T> withQueueLock(action: () -> T): T =
+        synchronized(DocumentWriteLocks.forPath(originalPath(DocumentKind.Batch))) { action() }
+
+    fun saveBatch(queue: BatchQueue): StoreResult<Unit> = withQueueLock {
+        val saved = saveWithAssets(DocumentKind.Batch, queue, DocumentAssets.Companion::collect,
+            BatchCodec::encode, BatchCodec::decode)
+        if (saved is StoreResult.Ok) batchAssets.release()
+        saved
+    }
+
+    /** Keep the first and last snapshots standalone. Active large queues share immutable assets. */
+    fun saveBatchProgress(queue: BatchQueue): StoreResult<Unit> = withQueueLock {
+        if (queue.jobs.isEmpty() || queue.isSettled ||
+            (!batchAssets.inUse && queue.jobs.none { it.status == BatchJobStatus.Running })
+        ) return@withQueueLock saveBatch(queue)
+        val path = resourcePath(DocumentKind.Batch)
+        val pack = try {
+            if (!fs.exists(path)) return@withQueueLock saveBatch(queue)
+            val inputs = DocumentAssets.collect(queue)
+            if (inputs.minimumBytes > maxDocumentBytes) return@withQueueLock saveBatch(queue)
+            batchAssets.prepare(inputs) { assetPath, text -> saveAtLocked(assetPath, { text }) }
+        } catch (failure: Exception) {
+            return@withQueueLock failed(StoreCodes.IO_WRITE, "无法保存队列进度：${failure.message}",
+                path, retryable = true, cause = failure)
+        } ?: return@withQueueLock saveBatch(queue)
+        saveAtLocked(path, { BatchCodec.encodeProgress(queue, pack) }, extraBytes = pack.bytes)
+    }
+
+    fun loadBatch(): StoreResult<BatchQueue> = withQueueLock {
+        readDocument(DocumentKind.Batch) { path ->
+            loadAt(path, DocumentKind.Batch) { root ->
+                batchAssets.decode(root) { fs.fileSize(path) }
+            }
+        }
+    }
 
     /** Writes one portable preset file (watermark bytes inside) to an arbitrary path. */
     fun exportPreset(preset: ProjectPreset, path: String): StoreResult<Unit> =
@@ -399,7 +448,12 @@ class SessionStore(
         saveAtLocked(path, encode)
     }
 
-    private fun saveAtLocked(path: String, encode: () -> String): StoreResult<Unit> {
+    private fun saveAtLocked(
+        path: String,
+        encode: () -> String,
+        validate: ((Map<String, Any?>) -> Unit)? = null,
+        extraBytes: Long = 0,
+    ): StoreResult<Unit> {
         val text = try {
             encode()
         } catch (t: Throwable) {
@@ -409,10 +463,10 @@ class SessionStore(
         val temp = "$path.tmp"
         // The same bound as the read path: never publish a document the next launch
         // would refuse to open (an oversized file is already unreadable).
-        if (bytes.size > maxDocumentBytes) {
+        if (bytes.size + extraBytes > maxDocumentBytes) {
             return failed(
                 StoreCodes.IO_WRITE,
-                "文档超过 ${limitLabel(maxDocumentBytes)} 上限（${bytes.size} 字节），未写入；原文件保持不变",
+                "文档超过 ${limitLabel(maxDocumentBytes)} 上限（${bytes.size + extraBytes} 字节），未写入；原文件保持不变",
                 path,
             )
         }
@@ -467,6 +521,7 @@ class SessionStore(
             // the in-memory text also validates what landed on disk.
             val stagedRoot = ProductJson.parseRoot(text)
             if (stagedRoot.isEmpty()) throw ProductDecodeException("暂存 JSON 对象为空")
+            validate?.invoke(stagedRoot)
         } catch (t: Throwable) {
             val note = cleanupNote(temp)
             return failed(StoreCodes.IO_WRITE, "暂存 JSON 结构无效；原文件保持不变：${t.message}$note", path, retryable = true, cause = t)
@@ -567,24 +622,26 @@ class SessionStore(
             )
         }
 
+        val targetVersion = if ((kind == DocumentKind.Project || kind == DocumentKind.Batch) &&
+            path == resourcePath(kind)) RESOURCE_DOCUMENT_VERSION else kind.currentVersion
         var version = (root["schemaVersion"] as? Number)?.toInt()
             ?: return failed(kind.corruptCode, "缺少 schemaVersion", path)
-        if (version > kind.currentVersion) {
+        if (version > targetVersion) {
             return failed(
                 kind.corruptCode,
-                "文档版本过高（v$version > v${kind.currentVersion}），请升级应用后再打开",
+                "文档版本过高（v$version > v${targetVersion}），请升级应用后再打开",
                 path,
             )
         }
 
         var current = root
         var hops = 0
-        while (version < kind.currentVersion) {
+        while (version < targetVersion) {
             if (hops++ > 16) return failed(kind.corruptCode, "迁移链过长，已中止", path)
             val migration = migrations.firstOrNull { it.document == kind && it.fromVersion == version }
                 ?: return failed(
                     kind.corruptCode,
-                    "文档版本过旧（v$version < v${kind.currentVersion}），没有可用的迁移入口",
+                    "文档版本过旧（v$version < v${targetVersion}），没有可用的迁移入口",
                     path,
                 )
             val migrated = try {
@@ -602,8 +659,8 @@ class SessionStore(
             if (next <= version) {
                 return failed(kind.corruptCode, "迁移未推进版本（v$version → v$next）", path)
             }
-            if (next > kind.currentVersion) {
-                return failed(kind.corruptCode, "迁移越过目标版本（v$next > v${kind.currentVersion}）", path)
+            if (next > targetVersion) {
+                return failed(kind.corruptCode, "迁移越过目标版本（v$next > v${targetVersion}）", path)
             }
             current = migrated
             version = next

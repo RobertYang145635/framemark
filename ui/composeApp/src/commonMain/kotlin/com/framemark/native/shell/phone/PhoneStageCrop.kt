@@ -50,8 +50,8 @@ import com.framemark.native.theme.FmPalette
 import com.framemark.native.theme.FmRadii
 import com.framemark.native.theme.FmSpacing
 import com.framemark.native.theme.FmType
-import com.framemark.native.workflow.ImageRect
-import com.framemark.native.workflow.PhotoThumbnail
+import com.framemark.native.engine.contract.ImageRect
+import com.framemark.native.ui.preview.PhotoThumbnail
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt

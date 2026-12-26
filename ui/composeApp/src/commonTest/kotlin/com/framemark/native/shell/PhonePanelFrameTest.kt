@@ -523,13 +523,13 @@ class PhonePanelFrameTest {
             id = "params:stockAnchor",
             param = "params.stockAnchor",
             label = "水印位置",
-            type = com.framemark.native.inspector.ControlType.Select,
+            type = com.framemark.native.catalog.model.ControlType.Select,
             kind = "anchorGrid",
-            initial = com.framemark.native.inspector.ControlValue.Str("leftTop"),
+            initial = com.framemark.native.catalog.model.ControlValue.Str("leftTop"),
             options = listOf(
                 "leftTop", "centerTop", "rightTop", "leftCenter", "center",
                 "rightCenter", "leftBottom", "centerBottom", "rightBottom",
-            ).map { com.framemark.native.inspector.ControlOption(it, it) },
+            ).map { com.framemark.native.catalog.model.ControlOption(it, it) },
         )
         val spec = PhonePageSpec(
             tool = EditorTool.Params,

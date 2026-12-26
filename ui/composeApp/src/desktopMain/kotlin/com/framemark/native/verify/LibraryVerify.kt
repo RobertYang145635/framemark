@@ -2,7 +2,8 @@ package com.framemark.native.verify
 
 import com.framemark.native.library.LibraryDataSource
 import com.framemark.native.library.LibraryGroups
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.catalog.PreviewAssets
+import com.framemark.native.ui.preview.LibraryPreviewLoader
 import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
 
@@ -48,7 +49,7 @@ fun main(): Unit = runBlocking {
     val started = System.nanoTime()
     snapshot.cards.forEach { card ->
         try {
-            val raw = LibraryPreviewLoader.loadBytes(card)
+            val raw = PreviewAssets.loadBytes(card)
             bytes += raw.size
             val bitmap = LibraryPreviewLoader.decode(raw)
             width = bitmap.width

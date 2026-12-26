@@ -53,6 +53,7 @@ internal object Arch {
         "launch-state" to 0,
         "qa" to 0,
         "product" to 1,
+        "catalog" to 1,
         "engine" to 1,
         "userlogo" to 1,
         "workflow" to 2,
@@ -80,8 +81,10 @@ internal object Arch {
         "com.framemark.native.inspector" to "inspector",
         "com.framemark.native.workflow" to "workflow",
         "com.framemark.native.product" to "product",
+        "com.framemark.native.catalog" to "catalog",
         "com.framemark.native.engine" to "engine",
         "com.framemark.native.theme" to "theme",
+        "com.framemark.native.util.json" to "util",
         "com.framemark.native.library" to "library",
         "com.framemark.native.qaenv" to "qaenv",
         "com.framemark.native.verify" to "verify",
@@ -95,8 +98,6 @@ internal object Arch {
 
     /** Leaf symbols that live in a business package but carry no business logic. */
     private val utilImportPrefixes = listOf(
-        "com.framemark.native.library.Json",
-        "com.framemark.native.library.json",
         "com.framemark.native.product.FmLog",
         "com.framemark.native.FeelProbe",
         "com.framemark.native.AppVersion",
@@ -140,7 +141,7 @@ internal object Arch {
 
     private fun maybeOverride (fileName: String): String? = when (fileName) {
         // No business logic: JSON reader / version / frame probe / evidence logger.
-        "Json.kt", "FeelProbe.kt", "AppVersion.kt", "AppVersion.desktop.kt", "AppVersion.android.kt" -> "util"
+        "FeelProbe.kt", "AppVersion.kt", "AppVersion.desktop.kt", "AppVersion.android.kt" -> "util"
         // The one evidence entry point is a leaf like Json.kt: every module may log,
         // and the logger depends on nothing but its own platform write hook.
         "FmLog.kt", "FmLog.desktop.kt", "FmLog.android.kt" -> "util"

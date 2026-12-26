@@ -1,5 +1,9 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.ImageRect
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.engine.contract.TextSlot
 import androidx.compose.ui.graphics.ImageBitmap
 
 /**

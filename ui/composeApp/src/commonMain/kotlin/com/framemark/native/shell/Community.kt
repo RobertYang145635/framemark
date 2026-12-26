@@ -29,7 +29,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.ui.preview.LibraryPreviewLoader
 import com.framemark.native.resources.Res
 import com.framemark.native.theme.FmPalette
 import org.jetbrains.compose.resources.ExperimentalResourceApi

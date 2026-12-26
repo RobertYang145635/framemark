@@ -1,35 +1,14 @@
 package com.framemark.native.workflow
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import com.framemark.native.engine.contract.EngineFailure
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.workflow.batch.SubmitReport
+import com.framemark.native.workflow.batch.SubmitTally
+import com.framemark.native.workflow.batch.BatchSession
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.product.BatchJob
 import com.framemark.native.product.BatchJobError
 import com.framemark.native.product.BatchJobStatus
@@ -38,23 +17,15 @@ import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.ExportSizeMode
 import com.framemark.native.product.PhotoDesign
 import com.framemark.native.product.ProductFileSystem
-import com.framemark.native.product.Project
 import com.framemark.native.product.SessionStore
-import com.framemark.native.product.StoreResult
-import com.framemark.native.product.SubmitOutcome
 import com.framemark.native.product.ProjectWatermarkSpec
-import com.framemark.native.product.toDesignSnapshot
-import com.framemark.native.product.toOverlaySpec
-import com.framemark.native.theme.FmPalette
-import com.framemark.native.theme.FmRadii
-import com.framemark.native.theme.FmSpacing
-import com.framemark.native.theme.FmType
+import com.framemark.native.engine.toDesignSnapshot
+import com.framemark.native.engine.toOverlaySpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import com.framemark.native.product.FmLog
-import com.framemark.native.product.NoticeText
 
 /**
  * One row of the photo batch, read off the persisted queue: the photo, its own
@@ -66,16 +37,13 @@ data class PhoneBatchRow(
     val jobId: String,
     val photoName: String,
     val photoPath: String?,
-    val cardId: String,
     val cardName: String,
-    val styleId: String?,
-    val design: DesignSnapshot,
-    val overlay: OverlaySpec?,
+    val hasWatermark: Boolean,
     val settings: ExportSettings,
     val status: String,
     val error: String?,
     val outputName: String?,
-    val attempts: Int,
+    val retryGallery: Boolean,
 )
 
 /** Inputs the queue needs for one photo; built by the shell from `product.Project`. */
@@ -92,80 +60,6 @@ data class BatchCandidate(
     val capturedAt: String? = null,
 )
 
-/**
- * An already-existing photo the 「按照片批量」 entry cannot export because it has no
- * border of its own (M01 rule 1). Its real list position is kept so a pre-flight can
- * name it without renumbering anything (M01 rule 3).
- */
-data class UndesignedPhoto(val photoId: String, val displayName: String, val nameIndex: Int)
-
-/**
- * The result of a pre-flight check before a batch-by-photo submit is enqueued
- * (M01 rules 1-3). Both the phone (`PhoneShell`) and the desktop (`DesktopProjectController`)
- * reach the same rule here, so the backend — not silent UI filtering — states which
- * photos have their own binding and which are 未应用边框.
- */
-data class BatchPreflight(
-    val designedPhotoIds: List<String>,
-    val undesigned: List<UndesignedPhoto>,
-) {
-    val designedCount: Int get() = designedPhotoIds.size
-    val undesignedCount: Int get() = undesigned.size
-
-    /** Some but not all photos lack a border: needs an explicit 「仅导出已设计的 X 张」 choice. */
-    val hasUndesigned: Boolean get() = undesigned.isNotEmpty()
-
-    /** Nothing is exportable: create zero tasks and prompt to apply a border first. */
-    val allUndesigned: Boolean get() = designedPhotoIds.isEmpty() && undesigned.isNotEmpty()
-
-    /** The un-borded file names with their original list positions, for the prompt. */
-    val undesignedSummary: String
-        get() = undesigned.joinToString("、") { "「${it.displayName}」(第${it.nameIndex}张)" }
-}
-
-/** Why a pending 「仅导出已设计的 X 张」 confirmation may no longer be honoured. */
-enum class BatchConfirmGate { Submit, SelectionChanged, DesignChanged }
-
-/**
- * Re-validates a pending pre-flight confirmation against the state at click time. The
- * desktop sheet holds the confirmation in composable state, so clearing or changing the
- * selection — or an asynchronous project change landing behind it — can leave the panel
- * pointing at a set the user no longer chose. Callers must pass the click through here
- * instead of enqueueing the originally computed ids.
- */
-fun batchConfirmGate(
-    pendingIds: List<String>,
-    currentSelection: Set<String>,
-    pending: BatchPreflight,
-    current: BatchPreflight,
-): BatchConfirmGate = when {
-    pendingIds.size != currentSelection.size || pendingIds.toSet() != currentSelection ->
-        BatchConfirmGate.SelectionChanged
-    current.designedPhotoIds != pending.designedPhotoIds || current.undesigned != pending.undesigned ->
-        BatchConfirmGate.DesignChanged
-    else -> BatchConfirmGate.Submit
-}
-
-/**
- * Splits [photoIds] into exportable (own binding) and 未应用边框 ones using **only**
- * `designs[photo.id]`. A shared / active / selected design is never lent to an existing
- * photo here — borrowing it is the P1 defect M01 rule 1 forbids. The original list
- * index is preserved so filtering cannot renumber a name (M01 rule 3).
- */
-fun Project.batchPreflight(photoIds: List<String>): BatchPreflight {
-    val designed = ArrayList<String>()
-    val undesigned = ArrayList<UndesignedPhoto>()
-    photoIds.forEach { id ->
-        if (designs.containsKey(id)) {
-            designed += id
-        } else {
-            val photo = photos.firstOrNull { it.id == id } ?: return@forEach
-            undesigned += UndesignedPhoto(photo.id, photo.displayName, photos.indexOf(photo) + 1)
-        }
-    }
-    return BatchPreflight(designed, undesigned)
-}
-
 /** Writes an embedded watermark out for the engine, once per digest. */
 object PhoneOverlayFiles {
     fun pathFor(spec: ProjectWatermarkSpec): String? {
@@ -174,10 +68,19 @@ object PhoneOverlayFiles {
         return "$dir/${spec.asset.sha256.lowercase()}.png"
     }
 
-    fun materialize(spec: ProjectWatermarkSpec): String? {
+    @Synchronized
+    fun materialize(spec: ProjectWatermarkSpec, verifyCache: Boolean = false): String? {
         val platform = WorkflowEnv.platform ?: return null
         val path = pathFor(spec) ?: return null
-        if (platform.exists(path) && platform.fileSize(path) == spec.asset.byteSize.toLong()) return path
+        // A retry must rebuild a damaged cache from the queued snapshot, even when
+        // the truncated/replaced content happens to have exactly the expected size.
+        val asset = spec.asset
+        val reusable = if (verifyCache) {
+            matchesCommittedFile(platform, path, asset.byteSize.toLong(), asset.sha256)
+        } else {
+            platform.exists(path) && platform.fileSize(path) == asset.byteSize.toLong()
+        }
+        if (reusable) return path
         return if (platform.writeBytes(path, spec.asset.bytes)) path else null
     }
 }
@@ -204,9 +107,25 @@ class PhonePhotoBatchQueue(
     private val cardLookup: (String) -> LibraryCard?,
     private val clock: () -> Long = { WorkflowEnv.platform?.nowMillis() ?: 0L },
 ) {
-    private val store = SessionStore(fs)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val queueLock = Any()
+    private val publishing = mutableSetOf<String>()
+    private val session = BatchSession(
+        store = SessionStore(fs),
+        recover = { saved ->
+            recoverBatchQueue(saved, WorkflowEnv.platform, clock()).also { recovered ->
+                resumed = saved.jobs.indices.count { i ->
+                    saved.jobs[i].status == BatchJobStatus.Running &&
+                        recovered.jobs[i].status == BatchJobStatus.Queued
+                }
+            }
+        },
+        publish = { queue = it },
+        onFailure = { message ->
+            pauseRequested = true
+            error = message
+            FmLog.warn("FM_PHOTO_QUEUE_SAVE_FAIL") { message }
+        },
+    )
 
     var queue by mutableStateOf(BatchQueue())
         private set
@@ -227,28 +146,18 @@ class PhonePhotoBatchQueue(
     val failedCount: Int get() = queue.failedCount
     val cancelledCount: Int get() = queue.cancelledCount
 
-    /** Reads the persisted queue and turns an interrupted Running back into Queued. */
+    /** Recover interrupted jobs from their receipts. Only unfinished outputs return to the queue. */
     fun load(): List<BatchJob> {
-        when (val result = store.loadBatch()) {
-            is StoreResult.Ok -> {
-                val recovered = recoverBatchQueue(result.value, WorkflowEnv.platform, clock())
-                resumed = result.value.jobs.count { it.status == BatchJobStatus.Running }
-                queue = recovered
-                val rebuildCount = recovered.jobs.count { it.requiresRebuild && it.status == BatchJobStatus.Queued }
-                if (rebuildCount > 0) {
-                    error = "$rebuildCount 条旧队列任务缺少稳定序号或输出目录；请移除后重新加入，不会猜测原设置。"
-                }
-                if (recovered != result.value) persist()
-                FmLog.info("FM_PHOTO_QUEUE_LOADED") {
-                    "jobs=${recovered.jobs.size} done=${recovered.doneCount} " +
-                        "failed=${recovered.failedCount} resumedRunning=$resumed"
-                }
+        if (running) return queue.jobs
+        if (session.load(retryRead = true)) {
+            val rebuild = queue.jobs.count { it.requiresRebuild && it.status == BatchJobStatus.Queued }
+            error = if (rebuild > 0) "$rebuild 条旧队列任务缺少稳定序号或输出目录；请移除后重新加入，不会猜测原设置。" else null
+            if (queue.jobs.isEmpty()) FmLog.info("FM_PHOTO_QUEUE_NONE")
+            else FmLog.info("FM_PHOTO_QUEUE_LOADED") {
+                "jobs=${queue.jobs.size} done=${queue.doneCount} failed=${queue.failedCount} resumedRunning=$resumed"
             }
-            StoreResult.Missing -> FmLog.info("FM_PHOTO_QUEUE_NONE")
-            is StoreResult.Failed -> {
-                error = "${result.error.code} ${result.error.message}"
-                FmLog.warn("FM_PHOTO_QUEUE_LOAD_FAIL") { "code=${result.error.code} msg=${result.error.message}" }
-            }
+        } else {
+            FmLog.warn("FM_PHOTO_QUEUE_LOAD_FAIL") { error.orEmpty() }
         }
         return queue.jobs
     }
@@ -262,11 +171,9 @@ class PhonePhotoBatchQueue(
         candidates: List<BatchCandidate>,
         selected: Int = candidates.size,
         undesigned: Int = 0,
-    ): SubmitReport = synchronized(queueLock) {
+    ): SubmitReport {
         val now = clock()
-        var next = queue
-        val added = mutableListOf<String>()
-        val duplicates = mutableListOf<String>()
+        val jobs = mutableListOf<BatchJob>()
         val rejected = mutableListOf<Pair<String, String>>()
         val platform = WorkflowEnv.platform
         candidates.forEach { candidate ->
@@ -281,8 +188,8 @@ class PhonePhotoBatchQueue(
                 rejected += candidate.displayName to "无法固定文件序号或输出目录，请稍后重试"
                 return@forEach
             }
-            val job = BatchJob.forPhoto(
-                id = "job-${candidate.photoId}-${now}-${added.size}",
+            jobs += BatchJob.forPhoto(
+                id = "job-${candidate.photoId}-${now}-${jobs.size}",
                 photoPath = path,
                 photoFingerprint = candidate.photoFingerprint,
                 displayName = candidate.displayName,
@@ -293,34 +200,17 @@ class PhonePhotoBatchQueue(
                 nameIndex = candidate.nameIndex,
                 outputDirectory = outputDirectory,
             )
-            if (platform != null) next = BatchQueue(next.jobs.filterNot { old ->
-                old.status == BatchJobStatus.Done && old.outputDirectory == job.outputDirectory &&
-                    old.idempotencyKey == job.idempotencyKey && old.outputPath?.let(platform::exists) != true
-            })
-            when (val outcome = next.submit(job)) {
-                is SubmitOutcome.Added -> {
-                    next = outcome.queue
-                    added += outcome.jobId
-                }
-                is SubmitOutcome.Duplicate -> duplicates += outcome.existingId
-            }
         }
-        queue = next
-        persist()
-        val report = SubmitReport(
-            added = added.size,
-            duplicates = duplicates.size,
-            rejected = rejected.toList(),
-            selected = selected,
-            undesigned = undesigned,
-            addedIds = added.toList(),
-        )
+        val report = session.submit(jobs, selected, undesigned, rejected) { path ->
+            platform?.exists(path) ?: true
+        }
+        if (report.added > 0) error = null
         lastSubmit = report
         FmLog.info("FM_PHOTO_QUEUE_SUBMIT") {
             "selected=$selected added=${report.added} duplicate=${report.duplicates} " +
-                "undesigned=$undesigned rejected=${report.rejected.size} total=${next.jobs.size}"
+                "undesigned=${report.undesigned} rejected=${report.rejected.size} total=${queue.jobs.size}"
         }
-        report
+        return report
     }
 
     fun rows(): List<PhoneBatchRow> = queue.jobs.map { job -> rowOf(job) }
@@ -334,26 +224,25 @@ class PhonePhotoBatchQueue(
             jobId = job.id,
             photoName = job.displayName,
             photoPath = job.photoPath,
-            cardId = job.design.cardId,
             cardName = card?.name ?: job.design.cardId,
-            styleId = job.design.styleId ?: card?.systemStyle,
-            design = job.design.toDesignSnapshot(),
-            overlay = job.overlayMaterialized(),
+            hasWatermark = job.overlay != null || job.design.layers.isNotEmpty(),
             settings = job.exportSettings,
             status = if (job.requiresRebuild) "需重建" else job.status.label(),
             error = if (job.requiresRebuild) {
                 "旧任务缺少稳定序号或输出目录；请移除后重新加入。"
             } else {
                 job.error?.let { "${it.code} ${it.message}" }
+                    ?: job.gallery.takeIf { job.status == BatchJobStatus.Done && !it.published }?.message
             },
             outputName = job.outputPath?.substringAfterLast('/')?.substringAfterLast('\\'),
-            attempts = job.attempts,
+            retryGallery = job.status == BatchJobStatus.Done && job.gallery.retryable,
         )
     }
 
     /** Exports every queued job with **its own** photo, design, watermark and settings. */
+    @Synchronized
     fun start() {
-        if (running) return
+        if (running || !session.load()) return
         if (queue.jobs.none { it.status == BatchJobStatus.Queued && !it.requiresRebuild }) {
             if (queue.jobs.any { it.status == BatchJobStatus.Queued && it.requiresRebuild }) {
                 error = "旧队列任务缺少稳定序号或输出目录；请移除后重新加入。"
@@ -380,8 +269,12 @@ class PhonePhotoBatchQueue(
             } finally {
                 // Reopen previews before the run reports itself stopped, so a caller that
                 // saw `running == false` can never find the gate still held.
-                PreviewSuspension.resumeRendering()
-                running = false
+                try {
+                    session.reconcileStoppedWorkers()
+                } finally {
+                    PreviewSuspension.resumeRendering()
+                    running = false
+                }
             }
         }
     }
@@ -403,31 +296,8 @@ class PhonePhotoBatchQueue(
      * to start": the queue is drained, the user paused, or the claim could not be
      * written (a failed persist already asked the run to stop).
      */
-    private fun claimNext(): BatchJob? = synchronized(queueLock) {
-        if (pauseRequested) return@synchronized null
-        val next = queue.jobs.firstOrNull { it.status == BatchJobStatus.Queued && !it.requiresRebuild }
-            ?: return@synchronized null
-        queue = queue.claim(next.id, clock())
-        val claimed = queue.job(next.id)
-        if (claimed?.status != BatchJobStatus.Running) {
-            // Something else moved the job out of Queued first: never render a photo
-            // this worker did not claim.
-            return@synchronized null
-        }
-        if (!persist()) {
-            // The claim never reached the document, so the photo is still "queued" on
-            // disk; hand it back in memory too and let the run stop.
-            queue = queue.update(next.id) { job ->
-                if (job.status == BatchJobStatus.Running) {
-                    job.copy(status = BatchJobStatus.Queued, startedAt = null)
-                } else {
-                    job
-                }
-            }
-            return@synchronized null
-        }
-        claimed
-    }
+    private fun claimNext(): BatchJob? =
+        if (pauseRequested) null else session.claimNext(clock())
 
     /**
      * Native encoding finishes the photos already in flight; no **new** photo is
@@ -440,39 +310,54 @@ class PhonePhotoBatchQueue(
 
     fun cancelPending() {
         pauseRequested = true
-        updateQueue { BatchQueue(it.jobs.map { job ->
-            if (job.status == BatchJobStatus.Queued) job.copy(status = BatchJobStatus.Cancelled) else job
-        }) }
+        session.cancelPending()
+    }
+
+    /** Re-publish the exact committed file. An album retry must never re-render or rename it. */
+    private fun retryGallery(job: BatchJob) {
+        if (!synchronized(publishing) { publishing.add(job.id) }) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                val platform = WorkflowEnv.platform
+                val api = WorkflowEnv.nativeRender
+                val path = job.outputPath
+                if (platform == null || api == null || path == null || path != job.preparedOutputPath ||
+                    !validPreparedOutput(job, platform)) {
+                    error = "本地成片已变化或无法读取，未重试写入相册"
+                    return@launch
+                }
+                val outcome = api.publishLocalOutput(path, job.gallery)
+                if (session.change { current ->
+                    current.update(job.id) { if (it == job) it.copy(gallery = outcome) else it }
+                }) error = null
+            } finally {
+                synchronized(publishing) { publishing.remove(job.id) }
+            }
+        }
     }
 
     fun retry(jobId: String) {
-        if (queue.job(jobId)?.requiresRebuild == true) {
+        if (!session.load()) return
+        val job = queue.job(jobId) ?: return
+        if (job.status == BatchJobStatus.Done && job.gallery.retryable) {
+            retryGallery(job)
+            return
+        }
+        if (job.requiresRebuild) {
             error = "旧队列任务缺少稳定序号或输出目录；请移除后重新加入。"
             return
         }
-        val before = queue
-        updateQueue { it.retry(jobId) }
-        if (queue == before) return
+        if (!session.change { it.retry(jobId) }) return
         FmLog.info("FM_PHOTO_QUEUE_RETRY") { "id=$jobId" }
         start()
     }
 
-    private fun changeHistory(keep: (BatchJob) -> Boolean) = synchronized(queueLock) {
-        val original = queue
-        queue = BatchQueue(original.jobs.filter(keep))
-        if (!persist()) queue = original
-    }
-
     fun clearSettled() {
-        if (running) return
-        changeHistory { it.status == BatchJobStatus.Queued || it.status == BatchJobStatus.Running }
-        lastSubmit = null
+        if (!running && session.clearSettled()) lastSubmit = null
     }
 
     fun removeJob(jobId: String) {
-        if (running) return
-        changeHistory { it.id != jobId || it.status == BatchJobStatus.Running }
-        lastSubmit = null
+        if (!running && session.remove(jobId)) lastSubmit = null
     }
 
     /**
@@ -493,17 +378,26 @@ class PhonePhotoBatchQueue(
             finishFailed(job.id, "FM-E-INPUT-001", "队列里的这条任务没有照片路径，已跳过而不是改用示例照片")
             return
         }
-        if (job.overlay != null && job.overlayMaterialized() == null) {
-            finishFailed(job.id, "FM-E-IO-003", "水印素材无法写出（${job.overlay.asset.name}）")
-            return
-        }
-        val card = cardLookup(job.design.cardId)
         try {
+            // Resolve exactly once. Failure to materialize a requested watermark must
+            // never become a valid "no overlay" request.
+            val overlay = job.overlayMaterialized()
+            if (job.overlay != null && overlay == null) {
+                finishFailed(job.id, "FM-E-IO-003", "水印素材无法写出（${job.overlay.asset.name}）")
+                return
+            }
+            val card = cardLookup(job.design.cardId)
             val platform = WorkflowEnv.platform
                 ?: throw EngineFailure("FM-E-IO-003", "本地存储不可用")
             val expectedFingerprint = job.photoFingerprint
             if (!expectedFingerprint.isNullOrBlank() && platform.fileFingerprint(path) != expectedFingerprint) {
                 throw EngineFailure("FM-E-INPUT-001", "照片内容已变化，请重新加入任务：${job.displayName}")
+            }
+            if (overlay != null) {
+                val asset = requireNotNull(job.overlay).asset
+                if (!matchesCommittedFile(platform, overlay.path, asset.byteSize.toLong(), asset.sha256)) {
+                    throw EngineFailure("FM-E-IO-003", "水印素材不可用，已停止导出")
+                }
             }
             val result = NativeEngine.exportCard(
                 cardId = job.design.cardId,
@@ -511,32 +405,28 @@ class PhonePhotoBatchQueue(
                 styleId = job.design.styleId ?: card?.systemStyle,
                 settings = job.exportSettings,
                 design = job.design.toDesignSnapshot(),
-                overlay = job.overlayMaterialized(),
+                overlay = overlay,
                 photoPath = path,
                 nameIndex = job.nameIndex ?: throw EngineFailure("FM-E-BATCH-001", "队列缺少稳定文件序号"),
                 photoDisplayName = job.displayName,
                 capturedAt = job.capturedAt,
                 outputDirectory = job.outputDirectory,
                 onOutputPrepared = { preparedPath, size, sha ->
-                    persistPreparedOutput(job.id, preparedPath, size, sha, job.outputReceiptKey)
+                    session.prepare(job, preparedPath, size, sha, WorkflowEnv.nativeRender?.expectsGallery == true)
                 },
             )
             // Crash window W3-12: commitExport succeeded (file on disk), Done not yet saved.
             NativeEngine.crashCheckpointBefore(platform, "beforeDone")
-            updateQueue { it.complete(job.id, result.path, clock()) }
+            if (!session.change { it.complete(job.id, result.path, clock(), result.gallery) }) return
             FmLog.info("FM_PHOTO_JOB_DONE") { "id=${job.id} out=${result.path} bytes=${result.bytes}" }
         } catch (c: kotlinx.coroutines.CancellationException) {
             // Recover **this** job only. The queue now runs several photos at once, and a
             // whole-queue recover would turn a sibling worker's in-flight photo into
             // Queued/Done from this coroutine — its own worker must own that transition.
-            synchronized(queueLock) {
-                val recovered = recoverBatchQueue(
-                    BatchQueue(queue.jobs.filter { it.id == job.id }),
-                    WorkflowEnv.platform,
-                    clock(),
-                ).jobs.firstOrNull()
-                if (recovered != null) queue = queue.update(job.id) { recovered }
-                persist()
+            session.change { current ->
+                current.update(job.id) { own ->
+                    recoverBatchQueue(BatchQueue(listOf(own)), WorkflowEnv.platform, clock()).jobs.single()
+                }
             }
             throw c
         } catch (t: Throwable) {
@@ -547,54 +437,9 @@ class PhonePhotoBatchQueue(
     }
 
     private fun finishFailed(jobId: String, code: String, message: String) {
-        updateQueue { it.fail(jobId, BatchJobError(code, message), clock()) }
+        session.change { it.fail(jobId, BatchJobError(code, message), clock()) }
         FmLog.warn("FM_PHOTO_JOB_FAIL") { "id=$jobId code=$code msg=$message" }
     }
-
-    private fun updateQueue(transform: (BatchQueue) -> BatchQueue): Boolean = synchronized(queueLock) {
-        queue = transform(queue)
-        persist()
-    }
-
-    private fun persistPreparedOutput(
-        jobId: String,
-        path: String,
-        size: Long,
-        sha256: String,
-        expectedReceiptKey: String,
-    ): Boolean = synchronized(queueLock) {
-        val before = queue
-        val current = before.job(jobId) ?: return@synchronized false
-        if (current.status != BatchJobStatus.Running || current.outputReceiptKey != expectedReceiptKey) {
-            return@synchronized false
-        }
-        val next = before.update(jobId) { running ->
-            running.copy(
-                preparedOutputPath = path,
-                preparedOutputBytes = size,
-                preparedOutputSha256 = sha256,
-                preparedInputKey = running.outputReceiptKey,
-            )
-        }
-        if (next == before) return@synchronized false
-        queue = next
-        if (persist()) true else {
-            queue = before
-            false
-        }
-    }
-
-    private fun persist(): Boolean =
-        when (val result = store.saveBatch(queue)) {
-            is StoreResult.Ok -> true
-            is StoreResult.Failed -> {
-                pauseRequested = true
-                error = "${result.error.code} ${result.error.message}"
-                FmLog.warn("FM_PHOTO_QUEUE_SAVE_FAIL") { "code=${result.error.code} msg=${result.error.message}" }
-                false
-            }
-            StoreResult.Missing -> false
-        }
 }
 
 private fun BatchJobStatus.label(): String = when (this) {
@@ -608,232 +453,11 @@ private fun BatchJobStatus.label(): String = when (this) {
 /** The job's own watermark, written out for the engine call. */
 private fun BatchJob.overlayMaterialized(): OverlaySpec? {
     val spec = overlay ?: return null
-    val file = PhoneOverlayFiles.materialize(spec) ?: return null
+    val file = PhoneOverlayFiles.materialize(spec, verifyCache = attempts > 1) ?: return null
     val aspect = if (spec.photoAspect.isFinite() && spec.photoAspect > 0.01f) {
         spec.photoAspect
     } else {
         PreviewGeometry.aspectOf(design.cardId) ?: 1.5f
     }
     return spec.toOverlaySpec(file, aspect)
-}
-
-/**
- * Queue result for the UI: how many landed, how many were already there, what was refused.
- *
- * [selected] and [undesigned] make the press self-reconciling without the caller having to
- * remember the pre-flight: selected == added + undesigned + duplicates + rejected.size.
- * [addedIds] lets the panel split *these* jobs by status instead of counting the whole queue.
- */
-data class SubmitReport(
-    val added: Int,
-    val duplicates: Int,
-    val rejected: List<Pair<String, String>>,
-    val selected: Int = added + duplicates + rejected.size,
-    val undesigned: Int = 0,
-    val addedIds: List<String> = emptyList(),
-) {
-    /** True when every photo of the selection is accounted for exactly once. */
-    val reconciled: Boolean get() = selected == added + undesigned + duplicates + rejected.size
-}
-
-// ---------------------------------------------------------------------------
-// Surface
-// ---------------------------------------------------------------------------
-
-/**
- * 原尺寸 or a long edge, in the words the export sheet uses.
- *
- * 默认档是「原尺寸」，`longEdge` 那时是 null；早先这里按 `sizeMode` 分支却直接印
- * `settings.longEdge`，页脚于是出现「长边 null」。现在与 `PhoneExportOptions`
- * 同一句：`effectiveLongEdge` 为空就是原尺寸（长边档没填数时引擎也不缩放）。
- */
-internal fun sizeLabel(settings: ExportSettings): String =
-    settings.effectiveLongEdge?.let { "长边 $it px" } ?: "原尺寸"
-
-/**
- * Batch export by photo: every row is one queued job with its own photo, border
- * design and watermark. The rows come from the persisted queue, so opening this
- * sheet after a restart shows the same jobs with the same statuses.
- */
-@Composable
-fun PhotoBatchScreen(
-    queue: PhonePhotoBatchQueue,
-    settings: ExportSettings,
-    onClose: () -> Unit,
-    onAddPhotos: () -> Unit = {},
-) {
-    val rows = queue.rows()
-    val canStart = !queue.running && queue.runnableCount > 0
-
-    Column(modifier = Modifier.fillMaxSize().padding(FmSpacing.lg)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("批量导出 · 按照片", style = FmType.titleMedium, color = FmPalette.onSurface)
-                Text(
-                    text = "每张照片保留各自的设计。移除任务不会删除原图或已导出的照片。",
-                    style = FmType.labelSmall,
-                    color = FmPalette.onSurfaceMuted,
-                )
-            }
-            Text(
-                text = "关闭",
-                style = FmType.labelMedium,
-                color = FmPalette.onSurfaceSecondary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(FmRadii.pill))
-                    .background(FmPalette.surfaceMuted)
-                    .clickable(onClick = onClose)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-        }
-        Spacer(Modifier.height(FmSpacing.md))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = buildString {
-                    append("完成 ${queue.doneCount} · 待导出 ${queue.pendingCount} · 失败 ${queue.failedCount}")
-                    // Cancelled jobs are neither done nor failed; hiding them would make
-                    // the queue totals silently disagree with the row list.
-                    if (queue.cancelledCount > 0) append(" · 已取消 ${queue.cancelledCount}")
-                },
-                style = FmType.labelMedium,
-                color = FmPalette.onSurfaceSecondary,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = if (queue.running) "导出中…" else "开始导出",
-                style = FmType.labelMedium,
-                color = if (canStart) FmPalette.onPrimary else FmPalette.onSurfaceMuted,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(FmRadii.pill))
-                    .background(if (canStart) FmPalette.primary else FmPalette.surfaceMuted)
-                    .clickable(enabled = canStart) { queue.start() }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
-        if (!queue.running && queue.doneCount + queue.failedCount + queue.cancelledCount > 0) {
-            GhostButton("清除已结束记录（保留文件）", { queue.clearSettled() }, enabled = true)
-        }
-        queue.lastSubmit?.let { report ->
-            submitFeedbackLines(
-                selected = report.selected,
-                added = report.added,
-                undesigned = report.undesigned,
-                duplicates = report.duplicates,
-                rejected = report.rejected.size,
-                tally = queue.tally(report),
-            ).forEach { line ->
-                Text(line, style = FmType.labelSmall, color = FmPalette.onSurfaceMuted)
-            }
-        }
-        queue.error?.let { message ->
-            NoticeText.human(message)?.let { text ->
-                Text(text, style = FmType.labelSmall, color = FmPalette.onSurfaceSecondary)
-            }
-        }
-        if (queue.resumed > 0) {
-            Text(
-                text = "上次中断的 ${queue.resumed} 个任务已回到待导出。",
-                style = FmType.labelSmall,
-                color = FmPalette.onSurfaceMuted,
-            )
-        }
-        Spacer(Modifier.height(FmSpacing.sm))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (queue.running) GhostButton("完成当前后暂停", { queue.pause() }, enabled = true)
-            else GhostButton("加入项目照片", onAddPhotos, enabled = true)
-            GhostButton("取消待导出", { queue.cancelPending() }, enabled = queue.pendingCount > 0)
-        }
-        Spacer(Modifier.height(FmSpacing.sm))
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (rows.isEmpty()) item {
-                Text(
-                    "点「加入项目照片」，可以逐张移除后再导出。",
-                    style = FmType.bodyMedium, color = FmPalette.onSurfaceMuted,
-                    modifier = Modifier.padding(vertical = FmSpacing.md),
-                )
-            }
-            items(rows, key = { it.jobId }) { row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(FmRadii.card))
-                        .background(FmPalette.surface)
-                        .border(1.dp, FmPalette.outline, RoundedCornerShape(FmRadii.card))
-                        .padding(FmSpacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // 认照片靠图不靠文件名：`1000084839.jpg` 这种名字谁也认不出是哪一张。
-                    // 缩略图与照片托盘的同一个加载器（平台降采样 + 这张图自己的缓存）。
-                    PhotoThumbnail(
-                        path = row.photoPath,
-                        modifier = Modifier.size(44.dp),
-                        maxEdge = 128,
-                        cornerRadius = FmRadii.tile,
-                    )
-                    Spacer(Modifier.width(FmSpacing.md))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(row.photoName, style = FmType.bodyMedium, color = FmPalette.onSurface)
-                        Text(
-                            text = row.cardName + if (row.overlay != null || row.design.layers.isNotEmpty()) " · 有水印" else " · 无水印",
-                            style = FmType.labelSmall,
-                            color = FmPalette.onSurfaceMuted,
-                        )
-                        Text(
-                            text = "${sizeLabel(row.settings)} · ${row.settings.format.label}",
-                            style = FmType.labelSmall,
-                            color = FmPalette.onSurfaceMuted,
-                        )
-                        row.error?.let { message ->
-                            NoticeText.human(message)?.let { text ->
-                                Text(text, style = FmType.labelSmall, color = FmPalette.onSurfaceSecondary)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.width(FmSpacing.sm))
-                    Column(Modifier.widthIn(max = 112.dp), horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = row.outputName ?: row.status,
-                            overflow = TextOverflow.Ellipsis,
-                            style = FmType.labelSmall,
-                            color = if (row.status == "失败") FmPalette.onSurfaceSecondary else FmPalette.onSurfaceMuted,
-                            maxLines = 2,
-                        )
-                        if (row.status == "失败") {
-                            Text(
-                                text = "重试",
-                                style = FmType.labelMedium,
-                                color = FmPalette.onSurface,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(FmRadii.pill))
-                                    .background(FmPalette.surfaceMuted)
-                                    .clickable { queue.retry(row.jobId) }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                        if (!queue.running) {
-                            Text(
-                                text = "移除",
-                                style = FmType.labelMedium,
-                                color = FmPalette.onSurfaceSecondary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(FmRadii.pill))
-                                    .background(FmPalette.surfaceMuted)
-                                    .clickable { queue.removeJob(row.jobId) }
-                                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(FmSpacing.sm))
-        Text(
-            text = "当前编辑的导出设置：${settings.format.label} · ${sizeLabel(settings)}",
-            style = FmType.labelSmall,
-            color = FmPalette.onSurfaceMuted,
-        )
-    }
 }

@@ -1,5 +1,8 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorControl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -42,7 +45,7 @@ import com.framemark.native.theme.InsetRule
 import com.framemark.native.workflow.ControlProbe
 import com.framemark.native.workflow.probeBounds
 import com.framemark.native.workflow.DesignSession
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.isCurrentTextSlot
 import com.framemark.native.workflow.trackTextEditing
 

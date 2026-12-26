@@ -1,5 +1,6 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.PhotoMetadata
 import com.framemark.native.product.orientedImage
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream

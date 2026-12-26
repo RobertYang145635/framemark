@@ -4,14 +4,14 @@
 
 FrameMark 把照片装进「相机边框」：厂商字标、机型 / 曝光参数 / 拍摄时间按模板排版，可再叠加自定义文字、图片水印与 Logo，导出 JPEG / PNG / WebP。照片、工程与预设都只留在本机，不上传。
 
-![License: MIT](https://img.shields.io/badge/license-MIT-31634F)
+[![License MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-31634F)](LICENSE)
 ![Release](https://img.shields.io/github/v/release/RobertYang145635/framemark?include_prereleases&color=31634F)
 
 - **平台**：Windows 便携版；Android arm64（8.0+）
 - **边框**：7 个内容分类、187 款边框，另有无边框模式（厂商 / 文字 / 白边 / 卡片 / 印象 / 色彩 / 简约）
 - **工作流**：批量、预设、裁切、图片水印、Logo；Ultra HDR 增益图（源文件带增益图时）
 - **技术**：Compose Multiplatform + Kotlin 界面，Rust 渲染与导出
-- **开源**：MIT
+- **许可** [MITNC-1.0（MIT + NO CLAUDE）](LICENSE)
 
 下载与更新日志见 [Releases](https://github.com/RobertYang145635/framemark/releases)；应用内「关于 → 检查更新」支持直连与国内镜像。
 
@@ -60,9 +60,13 @@ Windows 自由画布的操作方式如下。
 
 [UI 说明](ui/README.md)描述当前调用与本地验证方式；[历史根说明](docs/native-history/README-before-execution-20261102.md)保留整改前的阶段记录，里面的旧计数、路径和构建规则不再作为当前指引。
 
-## 开源协议
+## 项目许可
 
-本项目以 [MIT License](LICENSE) 开源。第三方组件与素材的许可见应用内「关于 → 许可与版权」；Windows 便携包的 `runtime/legal` 目录保留完整许可原文。
+FrameMark 的自有代码与文档采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。这是源码可用许可。第 2 条排除了 Anthropic 及条款定义的相关主体。其他使用者遵守条款即可修改、分发和商用，分发时须保留版权声明、许可声明和第 2 条限制。独立用户选择工具的适用范围见第 2(c) 条。
+
+已按 MIT 发布的版本（包括 [v0.9.0-rc61](https://github.com/RobertYang145635/framemark/blob/v0.9.0-rc61/LICENSE)）仍可按随附的 MIT 许可使用。第三方组件与素材保留各自的许可，相关说明见应用内「关于 → 许可与版权」。
+
+Windows 便携包根目录的 `LICENSE` 和 Android 安装包中的 `licenses/FrameMark.txt` 收录项目许可全文。Windows 的 `runtime/legal` 目录收录 Java 运行时许可。
 
 ## 更新检查
 

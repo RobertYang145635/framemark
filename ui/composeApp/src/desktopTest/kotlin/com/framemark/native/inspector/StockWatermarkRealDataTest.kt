@@ -1,5 +1,7 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.IrSlotBinding
 import com.framemark.native.library.LibraryDataSource
 import com.framemark.native.product.ControlBackend
 import com.framemark.native.product.RealData

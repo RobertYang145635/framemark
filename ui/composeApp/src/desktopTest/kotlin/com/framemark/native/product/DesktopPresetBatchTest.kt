@@ -1,21 +1,21 @@
 package com.framemark.native.product
 
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.inspector.InspectorControl
-import com.framemark.native.inspector.InspectorSection
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import com.framemark.native.workflow.DesktopProjectController
-import com.framemark.native.workflow.DesignSnapshot
+import com.framemark.native.engine.contract.DesignSnapshot
 import com.framemark.native.product.ExportFormat
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.ExportSizeMode
 import com.framemark.native.workflow.JvmProductFileSystem
-import com.framemark.native.workflow.NativeImage
-import com.framemark.native.workflow.NativeRenderApi
-import com.framemark.native.workflow.OverlaySpec
-import com.framemark.native.workflow.PhotoMetadata
-import com.framemark.native.workflow.SampleFormat
+import com.framemark.native.engine.contract.NativeImage
+import com.framemark.native.engine.contract.NativeRenderApi
+import com.framemark.native.engine.contract.OverlaySpec
+import com.framemark.native.engine.PhotoMetadata
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.workflow.WorkflowEnv
 import com.framemark.native.workflow.WorkflowPlatform
 import kotlinx.coroutines.CoroutineScope
@@ -493,6 +493,35 @@ class DesktopPresetBatchTest {
                     restarted.batchJobs.filter { it.status == BatchJobStatus.Done }.map { it.displayName }.sorted(),
                 )
                 restarted.dispose()
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun a_retry_repairs_same_length_cache_damage_from_the_queued_watermark() = runBlocking {
+        val dir = Files.createTempDirectory("fm-batch-cache-retry-")
+        val render = RecordingRender()
+        try {
+            withEngine(render, dir) {
+                val controller = seeded(dir, count = 1)
+                controller.importWatermark(asset("root-import/水印_白色.png"))
+                val original = assertNotNull(controller.watermarkBytes()).copyOf()
+                val file = File(assertNotNull(controller.overlaySpec()).path)
+                assertEquals(1, controller.enqueueBatch(controller.photos.map { it.id }))
+                controller.clearWatermark()
+                file.writeBytes(ByteArray(original.size))
+                controller.runBatch()
+                val job = controller.batchJobs.single()
+                assertEquals(BatchJobStatus.Failed, job.status)
+                assertTrue(render.calls.isEmpty())
+                assertEquals(1, controller.retryBatchJobs(setOf(job.id)))
+                controller.runBatch()
+                assertEquals(1, controller.batchDone)
+                assertEquals(2, controller.batchJobs.single().attempts)
+                assertContentEquals(original, File(assertNotNull(render.calls.single().overlay).path).readBytes())
+                controller.dispose()
             }
         } finally {
             dir.toFile().deleteRecursively()

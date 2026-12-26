@@ -1,5 +1,6 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.shell.batch.sizeLabel
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.ExportSizeMode
 import kotlin.test.Test

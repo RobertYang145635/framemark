@@ -1,5 +1,11 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
+import com.framemark.native.catalog.model.InspectorSectionModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,12 +60,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.framemark.native.FeelProbe
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.library.LibraryPreview
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.ui.preview.LibraryPreview
 import com.framemark.native.product.StockWatermarkControls
-import com.framemark.native.shell.Tag
 import com.framemark.native.workflow.DesignSession
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.groupTextSlots
 import com.framemark.native.workflow.isNativeTextSlotControl
 import com.framemark.native.workflow.isUsableStaticTextControl
@@ -541,7 +546,7 @@ internal fun SelectedBorderSummary(card: LibraryCard) {
             )
         }
         Spacer(Modifier.width(FmSpacing.sm))
-        Tag("已选")
+        SelectedTag("已选")
     }
 }
 
@@ -1184,4 +1189,25 @@ internal fun applyDemoEdits(
         applied++
     }
     return applied
+}
+
+@Composable
+private fun SelectedTag(
+    text: String,
+    modifier: Modifier = Modifier,
+    onSurface: Boolean = false,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(FmRadii.pill))
+            .background(if (onSurface) FmPalette.surface.copy(alpha = 0.86f) else FmPalette.surfaceMuted)
+            .padding(horizontal = FmSpacing.sm, vertical = 3.dp),
+    ) {
+        Text(
+            text = text,
+            style = FmType.labelSmall,
+            color = if (onSurface) FmPalette.onSurfaceSecondary else FmPalette.onSurfaceMuted,
+            maxLines = 1,
+        )
+    }
 }

@@ -47,7 +47,7 @@ import com.framemark.native.theme.FmPalette
 import com.framemark.native.theme.FmRadii
 import com.framemark.native.theme.FmType
 import com.framemark.native.theme.columnRule
-import com.framemark.native.workflow.PhotoThumbnail
+import com.framemark.native.ui.preview.PhotoThumbnail
 import com.framemark.native.workflow.ProjectHolder
 
 /** 胶片条右侧信息里的「批量导出」链接（`.strip .sinfo` 里那个 `link`）。 */

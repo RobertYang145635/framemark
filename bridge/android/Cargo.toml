@@ -3,6 +3,7 @@ name = "fm-android-engine"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license-file = "../../LICENSE"
 description = "X1 Android minimal renderer: e2b IR solver + text engine, CPU raster, C ABI for the JNI shim"
 
 # Own workspace root; the desktop engine crates and engine/ stay untouched.

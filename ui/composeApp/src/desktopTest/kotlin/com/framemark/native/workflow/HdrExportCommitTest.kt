@@ -1,5 +1,10 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.ImageRect
+import com.framemark.native.engine.contract.NativeImage
+import com.framemark.native.engine.contract.NativeRenderApi
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.UltraHdr
 import com.framemark.native.product.UltraHdrFixture
@@ -128,7 +133,7 @@ class HdrExportCommitTest {
                     longEdge: Int?,
                     outputPath: String?,
                     webpLossless: Boolean,
-                    overlay: com.framemark.native.workflow.OverlaySpec?,
+                    overlay: com.framemark.native.engine.contract.OverlaySpec?,
                     photoPath: String?,
                     interactive: Boolean,
                 ): NativeImage {

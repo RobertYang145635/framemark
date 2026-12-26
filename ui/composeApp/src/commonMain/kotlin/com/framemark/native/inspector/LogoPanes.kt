@@ -1,5 +1,14 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.logo.LogoBrand
+import com.framemark.native.catalog.logo.LogoBrandCatalog
+import com.framemark.native.catalog.logo.LogoCut
+import com.framemark.native.catalog.logo.LogoVersion
+import com.framemark.native.catalog.model.ControlOption
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,9 +56,9 @@ import com.framemark.native.theme.FmType
 import com.framemark.native.workflow.DesignSession
 import com.framemark.native.workflow.GhostButton
 import com.framemark.native.workflow.PrimaryButton
-import com.framemark.native.workflow.UserLogoEnv
-import com.framemark.native.workflow.UserLogoLibrary
-import com.framemark.native.workflow.UserLogoSupport
+import com.framemark.native.userlogo.UserLogoEnv
+import com.framemark.native.userlogo.UserLogoLibrary
+import com.framemark.native.userlogo.UserLogoSupport
 import com.framemark.native.product.FmLog
 import com.framemark.native.workflow.trackTextEditing
 
@@ -71,7 +80,7 @@ internal fun CuratedLogoPane(
     dense: Boolean = false,
     modifier: Modifier = Modifier,
     /** 舞台渲染报告的 slot 表；空时退回 [LocalCuratedTextSlots]。 */
-    textSlots: List<com.framemark.native.workflow.TextSlot> = emptyList(),
+    textSlots: List<com.framemark.native.engine.contract.TextSlot> = emptyList(),
     /**
      * 手机端传一个「打开」回调：品牌入口要开的是**盖在画布上的覆盖层面板**，而它
      * 必须由外壳画在整个编辑器之上（底板只画自己的高度，画不下覆盖层）。传 null
@@ -405,7 +414,7 @@ private fun BrandedCuratedLogo(
     session: DesignSession,
     dense: Boolean,
     modifier: Modifier,
-    textSlots: List<com.framemark.native.workflow.TextSlot>,
+    textSlots: List<com.framemark.native.engine.contract.TextSlot>,
     onOpenBrandPicker: (() -> Unit)?,
     /** 当前边框能否画用户 Logo（`UserLogoSupport`）；见 [userLogoActionDecision]。 */
     supportsUserLogo: Boolean,
@@ -421,15 +430,15 @@ private fun BrandedCuratedLogo(
     // 自动匹配 = 按照片品牌（演示稿 `lgAutoBrand()`）：品牌行 slot → 品牌库条目。
     // slot 来自 `LocalCuratedTextSlots`（桌面 rail 与手机底板都提供），所以两端口径一致。
     // 有些卡把品牌画成字标图片、slot 里只有机型（「Find X6 Pro」没有厂商名），这时读
-    // 渲染器刚解析出的 [com.framemark.native.product.PhotoBrandHint]：屏上画的是哪家
+    // 渲染器刚解析出的 [com.framemark.native.engine.PhotoBrandHint]：屏上画的是哪家
     // 的字标，说明行就写哪家，不能退成「按边框自己的品牌」。
     val photoBrand = LogoPhotoBrand.resolve(textSlots, brands)
     val photoMake = LogoPhotoBrand.makeText(textSlots)
-    val hintBrand = com.framemark.native.product.PhotoBrandHint.brandKey
+    val hintBrand = com.framemark.native.engine.PhotoBrandHint.brandKey
         ?.let { key -> brands.firstOrNull { it.key == key } }
     // 说明行只用渲染器按片解析的品牌：没有 EXIF Make 就说「按边框自己的品牌」，
     // 不能拿品牌行文字（卡片样张 / 用户手填署名）冒充照片品牌。
-    val summary = logoSummary(raw, brands, LogoPhotoBrand.captionLabel(com.framemark.native.product.PhotoBrandHint.brandKey, brands))
+    val summary = logoSummary(raw, brands, LogoPhotoBrand.captionLabel(com.framemark.native.engine.PhotoBrandHint.brandKey, brands))
     // 画不出用户 Logo 的边框只拦「我的 Logo」这一下：引擎画不出来，进去选就是一次
     // 静默无效。原因（`USER_LOGO_UNSUPPORTED_ON_CARD`）就显示在按钮下面。
     val userAction = userLogoActionDecision(supportsUserLogo)

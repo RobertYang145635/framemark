@@ -1,8 +1,8 @@
 package com.framemark.native.product
 
-import com.framemark.native.engine.DesktopRegistryProvider
+import com.framemark.native.inspector.DesktopRegistryProvider
 import com.framemark.native.engine.RegistrySource
-import com.framemark.native.inspector.IrSlotBinding
+import com.framemark.native.catalog.model.IrSlotBinding
 import com.framemark.native.inspector.RegistryInspectorFactory
 
 import java.io.File

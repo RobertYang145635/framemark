@@ -1,32 +1,29 @@
 package com.framemark.native.engine
 
+import com.framemark.native.product.GalleryPublication
+import com.framemark.native.product.GalleryStatus
 import com.framemark.native.product.CANVAS_ID
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Environment
 import android.os.SystemClock
-import android.provider.MediaStore
 import android.util.Base64
 import com.framemark.native.LaunchOptions
-import com.framemark.native.inspector.LogoBrandCatalog
-import com.framemark.native.product.PhotoBrandHint
+import com.framemark.native.catalog.logo.LogoBrandCatalog
 import com.framemark.native.product.PhotoBrandKeys
-import com.framemark.native.product.requireReadablePhotoOverride
-import com.framemark.native.workflow.DesignSnapshot
-import com.framemark.native.workflow.ImageRect
-import com.framemark.native.workflow.NativeImage
-import com.framemark.native.workflow.NativeRenderApi
-import com.framemark.native.workflow.OverlaySpec
-import com.framemark.native.workflow.PhotoSelection
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.ImageRect
+import com.framemark.native.engine.contract.NativeImage
+import com.framemark.native.engine.contract.NativeRenderApi
+import com.framemark.native.engine.contract.OverlaySpec
 import com.framemark.native.product.PreviewTier
 import com.framemark.native.product.PreviewHandoff
-import com.framemark.native.workflow.ReportTextRow
-import com.framemark.native.workflow.SampleFormat
-import com.framemark.native.workflow.TextSlot
-import com.framemark.native.workflow.UserLogoEnv
-import com.framemark.native.workflow.UserLogoLibrary
-import com.framemark.native.workflow.bindReportTextSlots
+import com.framemark.native.engine.contract.ReportTextRow
+import com.framemark.native.engine.contract.SampleFormat
+import com.framemark.native.engine.contract.TextSlot
+import com.framemark.native.userlogo.UserLogoEnv
+import com.framemark.native.userlogo.UserLogoLibrary
+import com.framemark.native.engine.contract.bindReportTextSlots
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -43,7 +40,10 @@ import com.framemark.native.product.jsonWithSurrogatesEscaped
  * EXIF thumbnail) and land in the app's external Pictures dir, mirrored into
  * MediaStore.
  */
-class AndroidNativeRender(context: Context) : NativeRenderApi {
+class AndroidNativeRender(
+    context: Context,
+    private val selectedPhoto: () -> String?,
+) : NativeRenderApi {
 
     private val app = context.applicationContext
 
@@ -72,10 +72,10 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth.toLong() * bounds.outHeight > 16_777_216L) {
-            throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-002", "画布图片无法读取或尺寸过大")
+            throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-002", "画布图片无法读取或尺寸过大")
         }
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            ?: throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-002", "画布图片无法解码")
+            ?: throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-002", "画布图片无法解码")
         val png = try {
             ByteArrayOutputStream().use { output ->
                 check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output))
@@ -585,7 +585,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
             val card = byUiCard.getValue(cardId)
             val requestedBrand = design.params["brandLogoFile"] as? String
             if (UserLogoLibrary.isUserLogo(design.logoBrand) || UserLogoLibrary.isUserLogo(requestedBrand)) {
-                throw com.framemark.native.workflow.EngineFailure(
+                throw com.framemark.native.engine.contract.EngineFailure(
                     "FM-E-LOGO-007",
                     "用户 Logo 目前仅支持 hand 边框；IR 模板请从品牌库选择字标",
                 )
@@ -695,7 +695,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
         val card = byUiCard.getValue(cardId)
         val requestedBrand = design.params["brandLogoFile"] as? String
         if (UserLogoLibrary.isUserLogo(design.logoBrand) || UserLogoLibrary.isUserLogo(requestedBrand)) {
-            throw com.framemark.native.workflow.EngineFailure(
+            throw com.framemark.native.engine.contract.EngineFailure(
                 "FM-E-LOGO-007",
                 "用户 Logo 目前仅支持 hand 边框；IR 模板请从品牌库选择字标",
             )
@@ -890,9 +890,9 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
         val cacheKey = "$designValue@${UserLogoLibrary.revision}"
         synchronized(handLogoCacheLock) { handLogoCache[cacheKey] }?.let { return it }
         val id = UserLogoLibrary.idOf(designValue)
-            ?: throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-004", "用户 Logo 标识无效")
+            ?: throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-004", "用户 Logo 标识无效")
         val asset = UserLogoEnv.repository?.load(id)
-            ?: throw com.framemark.native.workflow.EngineFailure(
+            ?: throw com.framemark.native.engine.contract.EngineFailure(
                 "FM-E-LOGO-005",
                 "所选用户 Logo 未收录；请重新导入或选择其它 Logo",
             )
@@ -900,10 +900,10 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
             asset.logo.width > UserLogoLibrary.MAX_EDGE ||
             asset.logo.height > UserLogoLibrary.MAX_EDGE
         ) {
-            throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-006", "用户 Logo 超过大小限制")
+            throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-006", "用户 Logo 超过大小限制")
         }
         val source = BitmapFactory.decodeByteArray(asset.bytes, 0, asset.bytes.size)
-            ?: throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-002", "用户 Logo 图片无法解码")
+            ?: throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-002", "用户 Logo 图片无法解码")
         val width = source.width.coerceAtLeast(1)
         val height = source.height.coerceAtLeast(1)
         val pngBytes = try {
@@ -914,7 +914,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
                 output.toByteArray()
             }
         } catch (error: Exception) {
-            throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-003", "用户 Logo 图片转换失败", error)
+            throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-003", "用户 Logo 图片转换失败", error)
         } finally {
             source.recycle()
         }
@@ -951,7 +951,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
         return if (UserLogoLibrary.isUserLogo(explicit)) inlineUserLogo(explicit)
         else if (LogoBrandCatalog.cutForAssetKey(explicit) != null) inlineHandLogo(explicit)
         else if (explicit.startsWith("ver:")) {
-            throw com.framemark.native.workflow.EngineFailure(
+            throw com.framemark.native.engine.contract.EngineFailure(
                 "FM-E-LOGO-001",
                 "所选 Logo 版本未包含在当前应用资源中",
             )
@@ -1017,14 +1017,14 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
             LogoBrandCatalog.readCutBytes(assetKey)
         } catch (error: Exception) {
             if (error is kotlinx.coroutines.CancellationException) throw error
-            throw com.framemark.native.workflow.EngineFailure(
+            throw com.framemark.native.engine.contract.EngineFailure(
                 "FM-E-LOGO-001",
                 "所选 Logo 资源缺失或不可读",
                 error,
             )
         }
         val source = BitmapFactory.decodeByteArray(sourceBytes, 0, sourceBytes.size)
-            ?: throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-002", "所选 Logo 图片无法解码")
+            ?: throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-002", "所选 Logo 图片无法解码")
         val width = source.width.coerceAtLeast(1)
         val height = source.height.coerceAtLeast(1)
         val pngBytes = try {
@@ -1035,7 +1035,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
                 output.toByteArray()
             }
         } catch (error: Exception) {
-            throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-003", "所选 Logo 图片转换失败", error)
+            throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-003", "所选 Logo 图片转换失败", error)
         } finally {
             source.recycle()
         }
@@ -1060,7 +1060,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
         val cut = LogoBrandCatalog.cutForAssetKey(key)
         if (cut == null) {
             if (key.startsWith("ver:")) {
-                throw com.framemark.native.workflow.EngineFailure(
+                throw com.framemark.native.engine.contract.EngineFailure(
                     "FM-E-LOGO-001",
                     "所选 Logo 版本未包含在当前应用资源中",
                 )
@@ -1071,14 +1071,14 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
             LogoBrandCatalog.readCutBytes(key)
         } catch (error: Exception) {
             if (error is kotlinx.coroutines.CancellationException) throw error
-            throw com.framemark.native.workflow.EngineFailure(
+            throw com.framemark.native.engine.contract.EngineFailure(
                 "FM-E-LOGO-001",
                 "所选 Logo 资源缺失或不可读",
                 error,
             )
         }
         val bitmap = BitmapFactory.decodeByteArray(sourceBytes, 0, sourceBytes.size)
-            ?: throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-002", "所选 Logo 图片无法解码")
+            ?: throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-002", "所选 Logo 图片无法解码")
         val width = bitmap.width
         val height = bitmap.height
         val pngBytes = try {
@@ -1089,7 +1089,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
                 output.toByteArray()
             }
         } catch (error: Exception) {
-            throw com.framemark.native.workflow.EngineFailure("FM-E-LOGO-003", "所选 Logo 图片转换失败", error)
+            throw com.framemark.native.engine.contract.EngineFailure("FM-E-LOGO-003", "所选 Logo 图片转换失败", error)
         } finally {
             bitmap.recycle()
         }
@@ -1100,7 +1100,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
         synchronized(irLogoStageLock) {
             if (!target.isFile || !sha256(target.readBytes()).equals(pngHash, ignoreCase = true)) {
                 if (!directory.exists() && !directory.mkdirs()) {
-                    throw com.framemark.native.workflow.EngineFailure(
+                    throw com.framemark.native.engine.contract.EngineFailure(
                         "FM-E-LOGO-004",
                         "无法创建 Logo 运行时资源目录",
                     )
@@ -1116,7 +1116,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
                     }
                 } catch (error: Exception) {
                     temporary.delete()
-                    throw com.framemark.native.workflow.EngineFailure(
+                    throw com.framemark.native.engine.contract.EngineFailure(
                         "FM-E-LOGO-004",
                         "无法保存所选 Logo 运行时资源",
                         error,
@@ -1154,7 +1154,7 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
 
     /** Picked photo first, then the evidence-only `fmPhoto` override. */
     private fun currentUserPhoto(): String? =
-        PhotoSelection.path?.takeIf { File(it).isFile }
+        selectedPhoto()?.takeIf { File(it).isFile }
             ?: LaunchOptions.userPhotoPath?.takeIf { File(it).isFile }
 
     /**
@@ -1222,41 +1222,21 @@ class AndroidNativeRender(context: Context) : NativeRenderApi {
      * The MIME type follows the real bytes, so PNG lands in the album too — a
      * "saved" PNG that the gallery cannot see is not a delivered result.
      */
-    private fun publishToGallery(file: File): String? = runCatching {
-        if (android.os.Build.VERSION.SDK_INT < 29) return null
-        val mime = when (file.extension.lowercase()) {
-            "png" -> "image/png"
-            "webp" -> "image/webp"
-            else -> "image/jpeg"
-        }
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
-            put(MediaStore.Images.Media.MIME_TYPE, mime)
-            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/FrameMark")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
-        }
-        val uri = app.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
-        try {
-            val out = app.contentResolver.openOutputStream(uri) ?: error("相册文件不可写")
-            out.use { stream -> file.inputStream().use { it.copyTo(stream) } }
-            values.clear()
-            values.put(MediaStore.Images.Media.IS_PENDING, 0)
-            check(app.contentResolver.update(uri, values, null, null) > 0) { "相册发布未完成" }
-        } catch (failure: Throwable) {
-            runCatching { app.contentResolver.delete(uri, null, null) }
-            throw failure
-        }
-        FmLog.info("FM_GALLERY_PUBLISH") { "mime=$mime name=${file.name} uri=$uri" }
-        uri.toString()
-    }.getOrNull()
+    private val gallery by lazy { AndroidGalleryPublisher(app.contentResolver) }
 
-    override suspend fun exportCommitted(path: String): String? = withContext(Dispatchers.IO) {
-        if (skipGalleryPublish) return@withContext null
-        if (android.os.Build.VERSION.SDK_INT < 29) return@withContext "本地已保存；当前 Android 版本仅支持本地文件及分享"
+    override val expectsGallery: Boolean
+        get() = !skipGalleryPublish && android.os.Build.VERSION.SDK_INT >= 29
+
+    override suspend fun exportCommitted(
+        path: String, previous: GalleryPublication?,
+    ): GalleryPublication = withContext(Dispatchers.IO) {
+        if (skipGalleryPublish) return@withContext GalleryPublication()
+        if (android.os.Build.VERSION.SDK_INT < 29) return@withContext GalleryPublication(GalleryStatus.Unsupported)
         val file = File(path)
-        if (!file.isFile || file.length() == 0L) return@withContext "本地文件不可读，未写入相册"
-        if (publishToGallery(file) != null) "已写入相册"
-        else "本地已保存；相册写入失败，可单独重试"
+        if (!file.isFile || file.length() == 0L) return@withContext GalleryPublication(GalleryStatus.Failed)
+        val uri = gallery.publish(file, retry = previous != null)
+        FmLog.info("FM_GALLERY_PUBLISH") { "name=${file.name} uri=$uri" }
+        GalleryPublication(GalleryStatus.Published, uri)
     }
 
     private fun peakRssKb(): Long = runCatching {

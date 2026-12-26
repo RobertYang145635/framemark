@@ -47,11 +47,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryCardGroup
 import com.framemark.native.library.LibraryCategory
 import com.framemark.native.library.LibraryIndex
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.ui.preview.LibraryPreviewLoader
 import com.framemark.native.library.LibraryIndexView
 import com.framemark.native.theme.ColumnRule
 import com.framemark.native.theme.FmPalette

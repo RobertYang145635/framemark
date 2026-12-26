@@ -1,43 +1,14 @@
 package com.framemark.native.workflow
 
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.product.ExportFormat
 import com.framemark.native.product.ExportSettings
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.catalog.PreviewAssets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.framemark.native.product.FmLog
 
-/** Inputs associated with a completed file so actions stay on the right photo. */
-data class ExportSource(
-    val photoPath: String?,
-    val design: DesignSnapshot,
-    val settings: ExportSettings,
-    val overlay: OverlaySpec?,
-    val nameIndex: Int,
-    val outputDirectory: String,
-    val photoDisplayName: String?,
-)
-
-/** Result of one committed export; [note] includes platform publication status. */
-data class ExportResult(
-    val path: String,
-    val fileName: String,
-    val bytes: Int,
-    val width: Int?,
-    val height: Int?,
-    val formatLabel: String,
-    /** Non-null when the platform could not encode and the preview was copied. */
-    val note: String?,
-    val source: ExportSource? = null,
-)
-
-/**
- * Placeholder export: draws a neutral image at the requested long edge and writes
- * it into the temporary export folder. Used only when the platform has no native
- * renderer (Android this round); it never opens a photo and never reads border
- * parameters, and the sheet labels it 示例.
- */
+/** Sample renderer for the explicit demo path. No source photo is opened. */
 object FakeEngine {
     /** Historical placeholder size when the document has no long edge yet. */
     private const val DEFAULT_SAMPLE_LONG_EDGE = 1600
@@ -68,7 +39,7 @@ object FakeEngine {
             if (bytes == null) {
                 // Platform has no encoder for this format: copy the border preview
                 // and label the file honestly.
-                bytes = LibraryPreviewLoader.loadBytes(card)
+                bytes = PreviewAssets.loadBytes(card)
                 formatLabel = "WebP"
                 extension = "webp"
                 resultWidth = null

@@ -1,6 +1,6 @@
 package com.framemark.native.verify
 
-import com.framemark.native.inspector.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorCardModel
 import com.framemark.native.inspector.InspectorDataSource
 import com.framemark.native.inspector.InspectorModelFactory
 import com.framemark.native.library.LibraryDataSource

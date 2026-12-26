@@ -3,6 +3,7 @@ name = "fm-e5-stream"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license-file = "../../../LICENSE"
 description = "E5 streaming-JPEG prototype: mozjpeg row-fed encoder, no Skia (libjpeg symbol clash)"
 
 # Own workspace + target dir: this crate must never link Skia.

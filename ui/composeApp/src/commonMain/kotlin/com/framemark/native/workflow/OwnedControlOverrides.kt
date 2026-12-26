@@ -1,6 +1,6 @@
 package com.framemark.native.workflow
 
-import com.framemark.native.inspector.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorCardModel
 import com.framemark.native.product.PhotoDesign
 import com.framemark.native.product.applyConsumer
 import com.framemark.native.product.FmLog

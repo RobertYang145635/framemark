@@ -1,5 +1,11 @@
 package com.framemark.native.library
 
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonInt
+import com.framemark.native.util.json.jsonList
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.util.json.jsonString
+
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

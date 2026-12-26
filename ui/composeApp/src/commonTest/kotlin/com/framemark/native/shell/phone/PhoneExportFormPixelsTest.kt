@@ -1,9 +1,9 @@
 package com.framemark.native.shell.phone
 
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
-import com.framemark.native.inspector.InspectorControl
-import com.framemark.native.inspector.InspectorSection
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import com.framemark.native.inspector.OutputPixels
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.ExportSizeMode
@@ -54,6 +54,43 @@ class PhoneExportFormPixelsTest {
         settings = settings,
         value = { c -> (c.initial as ControlValue.Num).value },
     )
+
+    private fun freeCanvas(
+        params: Map<String, Any?>,
+        settings: ExportSettings = ExportSettings(),
+        engine: Pair<Int, Int>? = null,
+        width: Int = 900,
+        height: Int = 600,
+    ) = PhoneExportOptions.outputPixels(
+        width, height, emptyList(), settings, value = { null },
+        engineCanvasPx = engine, freeCanvasParams = params,
+    )
+
+    @Test
+    fun white_and_glass_match_the_measured_android_canvas_and_none_drops_the_inset() {
+        for (mode in listOf("white", "glass")) {
+            assertEquals(OutputPixels(978, 652), freeCanvas(mapOf("frameMode" to mode)))
+        }
+        assertEquals(OutputPixels(900, 600), freeCanvas(mapOf("frameMode" to "none", "frameInsetPct" to 12)))
+        assertEquals(OutputPixels(900, 600), freeCanvas(emptyMap()))
+    }
+
+    @Test
+    fun free_canvas_custom_inset_is_bounded_and_unknown_input_does_not_invent_dimensions() {
+        val white = mapOf("frameMode" to "white")
+        assertEquals(OutputPixels(1125, 750), freeCanvas(white + ("frameInsetPct" to 10.0)))
+        assertEquals(OutputPixels(1184, 789), freeCanvas(white + ("frameInsetPct" to 60)))
+        assertEquals(OutputPixels(900, 600), freeCanvas(white + ("frameInsetPct" to -2)))
+        assertNull(freeCanvas(white, width = 0))
+    }
+
+    @Test
+    fun free_canvas_uses_the_engine_if_measured_and_scales_the_result_only_once() {
+        val glass = mapOf("frameMode" to "glass")
+        val settings = ExportSettings(sizeMode = ExportSizeMode.LongEdge, longEdge = 1200)
+        assertEquals(OutputPixels(1200, 800), freeCanvas(glass, settings))
+        assertEquals(OutputPixels(1200, 900), freeCanvas(glass, settings, engine = 800 to 600))
+    }
 
     @Test
     fun the_form_shows_the_real_photo_pixels_on_the_default_original_size() {

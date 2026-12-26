@@ -1,5 +1,7 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.TextSlot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

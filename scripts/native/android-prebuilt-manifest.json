@@ -3,7 +3,7 @@
   "targetAbi": "arm64-v8a",
   "sourceBuildReproduced": false,
   "provenanceStatus": "unverified",
-  "provenanceNote": "The hand archive was built on 2026-12-16 from bridge/android-hand with the locked dependencies for aarch64-linux-android. It renders saved canvas projects independently of the bundled borders. The engine and export archives retain their November 2026 pins. The release driver rebuilds all three from source.",
+  "provenanceNote": "The Android export archive was rebuilt on 2026-12-26 from bridge/android-export with Cargo --locked for aarch64-linux-android. Its v2 JPEG symbols carry the quality parameter. The hand archive was built on 2026-12-16 from bridge/android-hand. The engine retains its November 2026 pin. The release driver rebuilds all three from source.",
   "libraries": [
     {
       "path": "ui/composeApp/src/androidMain/cpp/prebuilt/arm64-v8a/libfm_android_engine.a",
@@ -21,7 +21,7 @@
       "path": "ui/composeApp/src/androidMain/cpp/prebuilt/arm64-v8a/libfm_android_export.a",
       "crateManifest": "bridge/android-export/Cargo.toml",
       "cargoLock": "bridge/android-export/Cargo.lock",
-      "sha256": "70be3937c367d1deb09586275ad37db6afcf922900d60eb2264c5146552bdc05"
+      "sha256": "05c75bf0f26151b51b80d4f5de3dc5b2483064e34bdb1362e28afccfd2d15f82"
     }
   ]
 }

@@ -1,6 +1,6 @@
 package com.framemark.native.verify
 
-import com.framemark.native.engine.DesktopRegistryProvider
+import com.framemark.native.inspector.DesktopRegistryProvider
 import com.framemark.native.engine.RegistrySource
 import com.framemark.native.inspector.RegistryInspectorFactory
 import com.framemark.native.product.ControlBackend
@@ -123,12 +123,12 @@ fun main(args: Array<String>) {
     }
     // Re-parse the artifact with the project's own reader: an evidence file nobody can
     // parse is not evidence, and Windows backslashes in the notes broke exactly this.
-    val probe = runCatching { com.framemark.native.library.Json.parse(render()) }
+    val probe = runCatching { com.framemark.native.util.json.Json.parse(render()) }
     checks["artifactReparseable"] = probe.isSuccess
     val artifact = render()
     File(out, "static-gate.json").writeText(artifact)
     checks["artifactOnDiskReparseable"] = runCatching {
-        com.framemark.native.library.Json.parse(File(out, "static-gate.json").readText())
+        com.framemark.native.util.json.Json.parse(File(out, "static-gate.json").readText())
     }.isSuccess
     if (probe.isFailure) println("P3F_ARTIFACT_BAD ${probe.exceptionOrNull()?.message}")
     checks.forEach { (k, v) -> println("P3F_CHECK $k=$v") }

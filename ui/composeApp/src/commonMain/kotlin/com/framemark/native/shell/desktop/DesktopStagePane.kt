@@ -40,15 +40,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.framemark.native.inspector.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorCardModel
 import com.framemark.native.inspector.InspectorPage
 import com.framemark.native.inspector.OutputPixels
 import com.framemark.native.inspector.textSlotNavEntries
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.library.LibraryPreview
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.ui.preview.LibraryPreview
 import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.FmLog
-import com.framemark.native.product.toDesignSnapshot
+import com.framemark.native.engine.toDesignSnapshot
 import com.framemark.native.shell.displayPixels
 import com.framemark.native.shell.stageExportPixels
 import com.framemark.native.theme.FmDesktop
@@ -58,13 +58,13 @@ import com.framemark.native.theme.FmSpacing
 import com.framemark.native.theme.FmType
 import com.framemark.native.theme.LocalAppearance
 import com.framemark.native.workflow.DesignSession
-import com.framemark.native.workflow.DesignSnapshot
+import com.framemark.native.engine.contract.DesignSnapshot
 import com.framemark.native.workflow.NativeEngine
-import com.framemark.native.workflow.NativeStagePreview
-import com.framemark.native.workflow.PhotoThumbnail
+import com.framemark.native.shell.preview.NativeStagePreview
+import com.framemark.native.ui.preview.PhotoThumbnail
 import com.framemark.native.workflow.PrimaryButton
 import com.framemark.native.workflow.ProjectHolder
-import com.framemark.native.workflow.ProjectPhotoStage
+import com.framemark.native.shell.project.ProjectPhotoStage
 import com.framemark.native.workflow.TextSlotRegistry
 import com.framemark.native.workflow.withNativeTextSlots
 import kotlin.math.roundToInt
@@ -149,18 +149,8 @@ internal fun EditStage(
     var comparing by remember { mutableStateOf(false) }
 
     // AU2 A-06：顶栏的导出尺寸与右栏「导出尺寸」、手机样式页共用 [OutputSize]。
-    val exportPixels = if (card?.id == CANVAS_ID && activeDesign != null) {
-        val original = projects.activePhoto?.displayPixels()
-        val inset = when (activeDesign.params["frameMode"]) {
-            "white", "glass" -> ((activeDesign.params["frameInsetPct"] as? Number)?.toDouble() ?: 4.0).coerceIn(0.0, 12.0) / 100
-            else -> 0.0
-        }
-        val settings = projects.exportSettingsForUi()
-        val canvas = original?.let {
-            OutputPixels(kotlin.math.round(it.width / (1 - 2 * inset)).toInt(), kotlin.math.round(it.height / (1 - 2 * inset)).toInt())
-        }
-        com.framemark.native.inspector.OutputSize.applyLongEdge(canvas, settings.sizeMode, settings.longEdge)
-    } else stageExportPixels(
+    val exportPixels = stageExportPixels(
+        design = activeDesign?.takeIf { it.cardId == card?.id },
         model = model?.takeIf { it.cardId == card?.id },
         session = session,
         photo = projects.activePhoto,

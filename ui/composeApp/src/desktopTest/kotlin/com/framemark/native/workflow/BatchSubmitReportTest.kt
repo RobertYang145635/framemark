@@ -1,5 +1,7 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.SampleFormat
+import com.framemark.native.workflow.batch.SubmitTally
 import com.framemark.native.product.DesktopTestImageFixtures
 import com.framemark.native.product.SessionStore
 import kotlinx.coroutines.CoroutineScope

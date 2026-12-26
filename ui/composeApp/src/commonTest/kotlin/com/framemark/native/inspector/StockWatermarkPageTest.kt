@@ -1,5 +1,11 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.ControlOption
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import com.framemark.native.product.PhotoDesign
 import com.framemark.native.workflow.DesignSession
 import com.framemark.native.workflow.applyInspectorOverrides

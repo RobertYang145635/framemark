@@ -1,6 +1,5 @@
 package com.framemark.native.theme
 
-import com.framemark.native.workflow.DesktopWorkflowPlatform
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -20,7 +19,7 @@ import java.nio.file.StandardCopyOption
  * would leave the old file in place on Windows.
  */
 class DesktopAppearanceStore(
-    private val settingsFile: File = defaultSettingsFile(),
+    private val settingsFile: File,
 ) : AppearanceStore {
 
     override val settingsPath: String get() = settingsFile.absolutePath
@@ -63,7 +62,7 @@ class DesktopAppearanceStore(
         const val TEMP_SUFFIX = ".tmp"
 
         /** `settings` under the app data directory — the same rule as the other documents. */
-        fun defaultSettingsFile(): File =
-            File(File(DesktopWorkflowPlatform.defaultDataDir(), "settings"), "appearance.json")
+        fun forDataDir(dataDir: String): DesktopAppearanceStore =
+            DesktopAppearanceStore(File(File(dataDir, "settings"), "appearance.json"))
     }
 }

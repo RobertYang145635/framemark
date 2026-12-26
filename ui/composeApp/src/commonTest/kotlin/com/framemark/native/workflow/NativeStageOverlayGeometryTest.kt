@@ -1,5 +1,9 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.shell.preview.fitPhotoFrame
+import com.framemark.native.shell.preview.photoFrameFor
+import com.framemark.native.shell.preview.watermarkRectPx
+import com.framemark.native.engine.contract.ImageRect
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

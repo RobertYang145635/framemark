@@ -1,5 +1,7 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.product.ExportFormat
 import com.framemark.native.product.ExportQuality
 import kotlinx.coroutines.Dispatchers

@@ -4,7 +4,7 @@
   "description": "框印 FrameMark — 边框 · 水印 · 批量",
   "main": "out/main/index.js",
   "author": "FrameMark",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "type": "commonjs",
   "scripts": {

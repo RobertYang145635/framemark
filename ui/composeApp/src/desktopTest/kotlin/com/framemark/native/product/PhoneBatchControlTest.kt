@@ -3,12 +3,12 @@ package com.framemark.native.product
 import com.framemark.native.workflow.BatchCandidate
 import com.framemark.native.workflow.BatchItemStatus
 import com.framemark.native.workflow.BatchRunner
-import com.framemark.native.workflow.DesignSnapshot
-import com.framemark.native.workflow.NativeImage
-import com.framemark.native.workflow.NativeRenderApi
-import com.framemark.native.workflow.OverlaySpec
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.NativeImage
+import com.framemark.native.engine.contract.NativeRenderApi
+import com.framemark.native.engine.contract.OverlaySpec
 import com.framemark.native.workflow.PhonePhotoBatchQueue
-import com.framemark.native.workflow.SampleFormat
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.workflow.WorkflowEnv
 import com.framemark.native.workflow.WorkflowPlatform
 import kotlinx.coroutines.CompletableDeferred

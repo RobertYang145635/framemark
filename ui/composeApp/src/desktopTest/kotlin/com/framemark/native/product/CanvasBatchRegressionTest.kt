@@ -5,7 +5,7 @@ import com.framemark.native.shell.phone.*
 import com.framemark.native.shell.canvas.CanvasShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import com.framemark.native.workflow.ImageRect
+import com.framemark.native.engine.contract.ImageRect
 import androidx.compose.ui.unit.IntSize
 import kotlin.test.*
 

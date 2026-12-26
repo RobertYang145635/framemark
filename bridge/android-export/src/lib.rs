@@ -371,12 +371,14 @@ fn into_ret(result: Result<serde_json::Value, String>) -> *mut c_char {
         .into_raw()
 }
 
-/// `fm_export_jpeg(rgba_path, w, h, icc_path, exif_src_jpeg, remove_gps,
-/// keep_thumb, out_path, report_path)` → JSON envelope, caller frees with
+/// `fm_export_jpeg_v2(rgba_path, w, h, icc_path, exif_src_jpeg, remove_gps,
+/// keep_thumb, quality, out_path, report_path)` → JSON envelope, caller frees with
 /// `fm_export_free_string`.
 ///
 /// RGBA travels as a raw file (w*h*4 bytes) to keep the JNI surface small.
-#[no_mangle]
+// ABI v2 inserts quality before the two paths. A v1 object would dereference
+// the integer as a path, so both JPEG symbols must change with the signature.
+#[export_name = "fm_export_jpeg_v2"]
 pub extern "C" fn fm_export_jpeg(
     rgba_path: *const c_char,
     w: u32,
@@ -414,7 +416,7 @@ pub extern "C" fn fm_export_jpeg(
 
 /// In-memory sibling of [`fm_export_jpeg`]. The pointer remains owned by the
 /// renderer and is valid for this call only.
-#[no_mangle]
+#[export_name = "fm_export_jpeg_rgba_v2"]
 pub extern "C" fn fm_export_jpeg_rgba(
     rgba: *const u8,
     len: usize,

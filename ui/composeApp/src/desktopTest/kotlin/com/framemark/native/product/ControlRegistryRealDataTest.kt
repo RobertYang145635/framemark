@@ -1,8 +1,9 @@
 package com.framemark.native.product
 
-import com.framemark.native.library.Json
-import com.framemark.native.library.jsonMap
-import com.framemark.native.workflow.DesignSnapshot
+import com.framemark.native.engine.toDesignSnapshot
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.engine.contract.DesignSnapshot
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -85,7 +86,7 @@ class ControlRegistryRealDataTest {
             println("BRAND_PROBE card=$id control=" + c?.controlId + " kind=" + c?.sourceKind + " type=" + c?.type + " options=" + (c?.options?.size ?: -1) + " visible=" + c?.visible + " consumer=" + c?.consumer)
             val built = com.framemark.native.inspector.RegistryInspectorFactory.build(
                 id, card.name, card.category, card.categoryName, card,
-                com.framemark.native.inspector.IrSlotBinding.EMPTY,
+                com.framemark.native.catalog.model.IrSlotBinding.EMPTY,
             ).model
             val ic = built.controls.firstOrNull { it.controlId.contains("brand", true) }
             println("BRAND_UI card=$id type=" + ic?.type + " options=" + (ic?.options?.size ?: -1) + " param=" + ic?.param + " section=" + ic?.section)
@@ -243,12 +244,12 @@ class ControlRegistryRealDataTest {
         val card = requireNotNull(registry.card("white-1")) { "white-1 不在注册表里" }
         val model = com.framemark.native.inspector.RegistryInspectorFactory.build(
             card.cardId, card.name, card.category, card.categoryName, card,
-            com.framemark.native.inspector.IrSlotBinding.EMPTY,
+            com.framemark.native.catalog.model.IrSlotBinding.EMPTY,
         ).model
         val row = model.controls.single { it.controlId == "slider.params:logoSizePct" }
         assertEquals("字标大小", row.label)
-        assertEquals(com.framemark.native.inspector.ControlType.Slider, row.type)
-        assertEquals(com.framemark.native.inspector.InspectorSection.Logo, row.section)
+        assertEquals(com.framemark.native.catalog.model.ControlType.Slider, row.type)
+        assertEquals(com.framemark.native.catalog.model.InspectorSection.Logo, row.section)
         assertEquals("params.logoSizePct", row.param)
         assertEquals(40f, row.min)
         assertEquals(220f, row.max)
@@ -329,13 +330,13 @@ class ControlRegistryRealDataTest {
         val card = requireNotNull(registry.card("glass-liquid")) { "glass-liquid 不在注册表里" }
         val model = com.framemark.native.inspector.RegistryInspectorFactory.build(
             card.cardId, card.name, card.category, card.categoryName, card,
-            com.framemark.native.inspector.IrSlotBinding.EMPTY,
+            com.framemark.native.catalog.model.IrSlotBinding.EMPTY,
         ).model
         val row = model.controls.single { it.controlId == "slider.params:blur" }
         assertEquals("模糊强度", row.label, "与背景模糊族同一个名字")
-        assertEquals(com.framemark.native.inspector.ControlType.Slider, row.type)
+        assertEquals(com.framemark.native.catalog.model.ControlType.Slider, row.type)
         // 模糊度是外观：布局分组 + 样式页（标签页由 param 推导，不需要新数据）。
-        assertEquals(com.framemark.native.inspector.InspectorSection.Layout, row.section)
+        assertEquals(com.framemark.native.catalog.model.InspectorSection.Layout, row.section)
         assertEquals(
             com.framemark.native.inspector.InspectorPage.Style,
             com.framemark.native.inspector.inspectorPageOf(row),
@@ -377,7 +378,7 @@ class ControlRegistryRealDataTest {
         assertEquals(214, textControls.size, "84 条既有 + 87 条 W1 + 28 条 W4 机型行 + 7 条 leica 5/88/89 + 8 条 OPPO 新卡")
 
         // 注册表层 consumer 是 vendor 拼写；真正发给引擎的是绑定表的 bundle 节点路径。
-        val binding = com.framemark.native.inspector.IrSlotBinding.load(
+        val binding = com.framemark.native.catalog.model.IrSlotBinding.load(
             RealData.text("framemark/bridge/desktop/ir-slot-binding.json"),
         )
         val bundleKey = Regex("params\\.slotText:b\\d+(/g\\d+)+")

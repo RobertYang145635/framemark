@@ -16,11 +16,18 @@ fun recoverBatchQueue(
     platform != null && validPreparedOutput(job, platform)
 }
 
-private fun validPreparedOutput(job: BatchJob, platform: WorkflowPlatform): Boolean {
+internal fun validPreparedOutput(job: BatchJob, platform: WorkflowPlatform): Boolean {
     val path = job.preparedOutputPath ?: return false
     val size = job.preparedOutputBytes ?: return false
     val expectedSha = job.preparedOutputSha256 ?: return false
     if (job.preparedInputKey != job.outputReceiptKey) return false
+    return matchesCommittedFile(platform, path, size, expectedSha)
+}
+
+internal fun matchesCommittedFile(
+    platform: WorkflowPlatform, path: String, size: Long, expectedSha: String?,
+): Boolean {
+    if (expectedSha.isNullOrBlank() || size <= 0) return false
     return runCatching {
         platform.exists(path) &&
             platform.fileSize(path) == size &&

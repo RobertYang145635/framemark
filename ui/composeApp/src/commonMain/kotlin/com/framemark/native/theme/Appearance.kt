@@ -1,9 +1,9 @@
 package com.framemark.native.theme
 
-import com.framemark.native.library.Json
-import com.framemark.native.library.jsonInt
-import com.framemark.native.library.jsonMap
-import com.framemark.native.library.jsonString
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonInt
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.util.json.jsonString
 
 /**
  * Appearance (UI V2, WP-T + 配色方案 2026-11-15).

@@ -3,11 +3,10 @@ package com.framemark.native.engine
 import com.framemark.native.product.Base64Codec
 import com.framemark.native.product.WatermarkAsset
 import com.framemark.native.product.readFileBytesBounded
-import com.framemark.native.library.Json
-import com.framemark.native.library.jsonList
-import com.framemark.native.library.jsonMap
-import com.framemark.native.library.jsonString
-import com.framemark.native.workflow.PhotoMetadata
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonList
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.util.json.jsonString
 import java.io.File
 import java.security.MessageDigest
 

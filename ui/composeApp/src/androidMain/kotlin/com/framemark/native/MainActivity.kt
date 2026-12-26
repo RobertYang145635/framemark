@@ -32,8 +32,8 @@ import com.framemark.native.engine.ExifProbe
 import com.framemark.native.engine.IrBatchRunner
 import com.framemark.native.engine.NativeEngineProbe
 import com.framemark.native.engine.OverlayAbRunner
-import com.framemark.native.engine.P3BatchRunner
-import com.framemark.native.engine.PerCallPhotoRunner
+import com.framemark.native.workflow.diagnostics.P3BatchRunner
+import com.framemark.native.workflow.diagnostics.PerCallPhotoRunner
 import com.framemark.native.engine.Perf50Runner
 import com.framemark.native.engine.WiredMatrixRunner
 import com.framemark.native.inspector.InspectorHints
@@ -45,6 +45,7 @@ import com.framemark.native.theme.FmPalettes
 import com.framemark.native.theme.FmPlatformMotionScale
 import com.framemark.native.theme.applySystemBarInk
 import com.framemark.native.theme.resolveDark
+import com.framemark.native.workflow.AndroidExportScratch
 import com.framemark.native.workflow.AndroidProductFileSystem
 import com.framemark.native.workflow.AndroidWorkflowPlatform
 import com.framemark.native.workflow.AndroidPhoneAssetIo
@@ -55,9 +56,9 @@ import com.framemark.native.shell.PhoneProjectStore
 import com.framemark.native.shell.PhoneWatermarkPick
 import com.framemark.native.userlogo.AndroidUserLogoRepository
 import com.framemark.native.workflow.PhotoSelection
-import com.framemark.native.workflow.UserLogoEnv
-import com.framemark.native.workflow.UserLogoImportStatus
-import com.framemark.native.workflow.UserLogoSupport
+import com.framemark.native.userlogo.UserLogoEnv
+import com.framemark.native.userlogo.UserLogoImportStatus
+import com.framemark.native.userlogo.UserLogoSupport
 import com.framemark.native.workflow.WatermarkSelection
 import com.framemark.native.workflow.WorkflowEnv
 import com.framemark.native.workflow.PresetTransfer
@@ -306,7 +307,7 @@ class MainActivity : ComponentActivity() {
                         val read = stream.read(buffer)
                         if (read < 0) break
                         total += read
-                        if (total > com.framemark.native.workflow.UserLogoLibrary.MAX_BYTES) {
+                        if (total > com.framemark.native.userlogo.UserLogoLibrary.MAX_BYTES) {
                             throw IllegalArgumentException("图片不能超过 4 MB")
                         }
                         out.write(buffer, 0, read)
@@ -620,7 +621,7 @@ class MainActivity : ComponentActivity() {
         val initialSystemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val launchAppearance = AppearanceController(
-            store = AndroidAppearanceStore.forContext(applicationContext),
+            store = AndroidAppearanceStore(applicationContext.filesDir.absolutePath),
             initialSystemDark = initialSystemDark,
         )
         setTheme(
@@ -679,10 +680,13 @@ class MainActivity : ComponentActivity() {
         // release-intent-source-guard gate requires the DEBUG block's closing
         // brace to sit immediately before `setContent {`, with nothing between.
         RecentFramesEnv.store = AndroidRecentFramesStore.forContext(applicationContext)
+        val workflowPlatform = AndroidWorkflowPlatform(applicationContext)
         // A-02: per-request render scratch (PNG + geom sidecar) is released by its
         // consumer; this sweeps what a crash/kill left behind. IO off the main thread,
         // before the first composition so it cannot compete with the first preview.
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            AndroidExportScratch.sweepOnce(cacheDir)
+            AndroidExportScratch.sweepPending(File(workflowPlatform.exportDir).canonicalFile)
             com.framemark.native.engine.RenderScratch.sweep(cacheDir)
         }
         // W3 crash/migration controls have to be configured before the phone
@@ -711,7 +715,7 @@ class MainActivity : ComponentActivity() {
         }
         // U4: presets live in the app's private files dir; sample exports go to
         // the cache dir. Installed before the first composition.
-        WorkflowEnv.platform = AndroidWorkflowPlatform(applicationContext)
+        WorkflowEnv.platform = workflowPlatform
         // Global user logos are shared across projects; install before the first
         // composition so the Logo user tab can list and import immediately.
         UserLogoEnv.repository = AndroidUserLogoRepository(applicationContext)
@@ -723,7 +727,6 @@ class MainActivity : ComponentActivity() {
         // export settings) is owned by product.Project and written atomically by
         // product.SessionStore. Installed before the first composition so the shell
         // never runs against an empty authority.
-        val workflowPlatform = WorkflowEnv.platform!!
         val installed = PhoneProjectRuntime.install(
             PhoneProjectStore(
                 fs = AndroidProductFileSystem(applicationContext),
@@ -747,7 +750,7 @@ class MainActivity : ComponentActivity() {
         FmLog.info("FM_ENGINE_JNI") { "status=$engineStatus abi=${NativeEngineProbe.abiBits()} ping=$ping" }
         // X1: one real card (vivo-zeiss:inside) renders on device; other cards /
         // ABIs without the Rust lib keep the placeholder workflow.
-        val renderer = AndroidNativeRender(applicationContext)
+        val renderer = AndroidNativeRender(applicationContext) { PhotoSelection.path }
         WorkflowEnv.nativeRender = renderer
         UserLogoSupport.probe = { renderer.supportsUserLogo(it) }
         InspectorHints.provider = AndroidInspectorHints { renderer.hintedIrStyles }

@@ -1,8 +1,11 @@
-package com.framemark.native.product
+package com.framemark.native.engine
 
-import com.framemark.native.workflow.DesignSnapshot
-import com.framemark.native.workflow.EngineFailure
-import com.framemark.native.workflow.OverlaySpec
+import com.framemark.native.product.PhotoDesign
+import com.framemark.native.product.ProjectWatermarkSpec
+
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.EngineFailure
+import com.framemark.native.engine.contract.OverlaySpec
 
 /**
  * The only seam to the existing engine contract. The product core owns the design

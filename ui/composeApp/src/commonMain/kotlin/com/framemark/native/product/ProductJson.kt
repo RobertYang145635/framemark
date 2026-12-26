@@ -1,6 +1,6 @@
 package com.framemark.native.product
 
-import com.framemark.native.library.Json
+import com.framemark.native.util.json.Json
 import kotlin.math.floor
 
 /** A document that does not match its schema. Never partial: the loader reports it and stops. */

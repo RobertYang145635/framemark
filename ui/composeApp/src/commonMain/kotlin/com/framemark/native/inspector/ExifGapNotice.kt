@@ -1,6 +1,6 @@
 package com.framemark.native.inspector
 
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.isEditableTextSlot
 
 /**

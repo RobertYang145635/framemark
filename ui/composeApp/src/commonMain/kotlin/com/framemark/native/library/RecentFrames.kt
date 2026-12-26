@@ -1,5 +1,9 @@
 package com.framemark.native.library
 
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonInt
+import com.framemark.native.util.json.jsonMap
+
 /**
  * “最近使用”的存取口子。本包只放纯逻辑和一份测试用的内存实现；**真正写文件的实现不在本包**：
  * D1、P1 接线时在 WP-T 提供的 `settings/` 目录下实现，文件名 `recent-frames.json`，

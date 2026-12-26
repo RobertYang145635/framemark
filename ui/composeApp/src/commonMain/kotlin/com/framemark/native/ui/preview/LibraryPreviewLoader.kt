@@ -1,8 +1,8 @@
-package com.framemark.native.library
+package com.framemark.native.ui.preview
 
+import com.framemark.native.catalog.model.LibraryCard
 import androidx.compose.ui.graphics.ImageBitmap
-import com.framemark.native.resources.Res
-import org.jetbrains.compose.resources.ExperimentalResourceApi
+import com.framemark.native.catalog.PreviewAssets
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -55,7 +55,7 @@ object LibraryPreviewLoader {
                 created = workerScope.async(start = CoroutineStart.LAZY) {
                     try {
                         decodeSlots.withPermit {
-                            val bitmap = decode(loadBytes(card))
+                            val bitmap = decode(PreviewAssets.loadBytes(card))
                             cacheMutex.withLock { putCached(card.id, bitmap) }
                             bitmap
                         }
@@ -88,12 +88,6 @@ object LibraryPreviewLoader {
             // 顺序解码即可：4 个并发槽由 load() 自己控，这里不额外争抢。
             targets.forEach { card -> runCatching { load(card) } }
         }
-    }
-
-    @OptIn(ExperimentalResourceApi::class)
-    suspend fun loadBytes(card: LibraryCard): ByteArray {
-        require(card.previewFile.isNotBlank()) { "no preview row for ${card.id}" }
-        return Res.readBytes(LibraryDataSource.PREVIEW_DIR + card.previewFile)
     }
 
     suspend fun decode(bytes: ByteArray): ImageBitmap = bytes.decodeToImageBitmap()

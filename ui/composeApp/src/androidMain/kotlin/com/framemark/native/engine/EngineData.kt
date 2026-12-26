@@ -1,11 +1,11 @@
 package com.framemark.native.engine
 
 import android.content.Context
-import com.framemark.native.library.Json
-import com.framemark.native.library.jsonList
-import com.framemark.native.library.jsonMap
-import com.framemark.native.library.jsonInt
-import com.framemark.native.library.jsonString
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonList
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.util.json.jsonInt
+import com.framemark.native.util.json.jsonString
 import java.io.File
 import java.util.zip.ZipInputStream
 import com.framemark.native.product.FmLog

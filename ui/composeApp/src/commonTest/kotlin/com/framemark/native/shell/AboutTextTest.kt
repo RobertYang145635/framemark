@@ -44,6 +44,9 @@ class AboutTextTest {
             assertTrue(entry.license.isNotBlank(), "empty license in $entry")
             assertTrue(entry.purpose.isNotBlank(), "empty purpose in $entry")
         }
+        val project = AboutText.LICENSES.single { it.name.startsWith("FrameMark") }
+        assertEquals("MIT + NO CLAUDE License (MITNC-1.0)", project.license)
+        assertTrue("FrameMark contributors" in project.purpose)
         assertTrue(AboutText.LICENSES.any { "Compose Multiplatform" in it.name })
         assertTrue(AboutText.LICENSES.any { "Apache" in it.license })
     }

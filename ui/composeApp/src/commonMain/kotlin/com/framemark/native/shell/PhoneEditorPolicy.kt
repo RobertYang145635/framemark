@@ -1,10 +1,10 @@
 package com.framemark.native.shell
 
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.inspector.InspectorControl
-import com.framemark.native.inspector.InspectorSection
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryCategory
 import com.framemark.native.library.LibraryFilter
 import com.framemark.native.library.LibraryGroups

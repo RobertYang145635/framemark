@@ -1,10 +1,12 @@
 package com.framemark.native.shell
 
 import androidx.compose.ui.unit.IntSize
-import com.framemark.native.inspector.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorCardModel
 import com.framemark.native.inspector.OutputPixels
 import com.framemark.native.inspector.OutputSize
+import com.framemark.native.product.CANVAS_ID
 import com.framemark.native.product.ExportSettings
+import com.framemark.native.product.PhotoDesign
 import com.framemark.native.product.PhotoRef
 import com.framemark.native.workflow.DesignSession
 
@@ -41,8 +43,9 @@ internal fun stageExportPixels(
     photo: PhotoRef?,
     rendered: IntSize,
     settings: ExportSettings,
+    design: PhotoDesign? = null,
 ): OutputPixels? = OutputSize.applyLongEdge(
-    stageCanvasPixels(model, session, photo, rendered),
+    stageCanvasPixels(model, session, photo, rendered, design),
     settings.sizeMode,
     settings.effectiveLongEdge,
 )
@@ -61,10 +64,14 @@ internal fun stageCanvasPixels(
     session: DesignSession,
     photo: PhotoRef?,
     rendered: IntSize,
+    design: PhotoDesign? = null,
 ): OutputPixels? {
     if (photo == null) return null
     val display = photo.displayPixels()
     if (display.width <= 0) return null
+    if (design?.cardId == CANVAS_ID) {
+        return OutputSize.freeCanvas(display.width, display.height, design.params)
+    }
     val controls = model?.controls.orEmpty()
     return if (OutputSize.familyOf(controls) != OutputSize.Family.PhotoOnly) {
         OutputSize.canvas(display.width, display.height, controls) { session.value(it) }

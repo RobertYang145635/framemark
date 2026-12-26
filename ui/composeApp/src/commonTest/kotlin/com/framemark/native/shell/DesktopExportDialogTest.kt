@@ -9,7 +9,7 @@ import com.framemark.native.shell.desktop.ExportEstimate
 import com.framemark.native.workflow.ExportNaming
 import com.framemark.native.product.ExportFormat
 import com.framemark.native.product.ExportSizeMode
-import com.framemark.native.workflow.SampleFormat
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.workflow.WorkflowPlatform
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -198,7 +198,7 @@ class DesktopExportDialogTest {
         val canvas = ExportEstimate.canvas(
             photoWidthPx = 4000,
             photoHeightPx = 3000,
-            previewPhotoBox = com.framemark.native.workflow.ImageRect(0f, 60f, 1000f, 750f),
+            previewPhotoBox = com.framemark.native.engine.contract.ImageRect(0f, 60f, 1000f, 750f),
             previewWidthPx = 1000,
             previewHeightPx = 800,
         )
@@ -212,9 +212,9 @@ class DesktopExportDialogTest {
             "预览没报照片框时，界面应写「尺寸在导出后显示」而不是编一个数",
         )
         assertNull(
-            ExportEstimate.canvas(4000, 3000, com.framemark.native.workflow.ImageRect(0f, 0f, 0f, 0f), 1000, 800),
+            ExportEstimate.canvas(4000, 3000, com.framemark.native.engine.contract.ImageRect(0f, 0f, 0f, 0f), 1000, 800),
         )
-        assertNull(ExportEstimate.canvas(0, 0, com.framemark.native.workflow.ImageRect(0f, 0f, 10f, 10f), 10, 10))
+        assertNull(ExportEstimate.canvas(0, 0, com.framemark.native.engine.contract.ImageRect(0f, 0f, 10f, 10f), 10, 10))
     }
 
     @Test

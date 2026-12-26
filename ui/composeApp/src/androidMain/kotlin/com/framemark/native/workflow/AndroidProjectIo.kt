@@ -7,7 +7,7 @@ import com.framemark.native.product.FmLog
 import com.framemark.native.product.WatermarkAsset
 import com.framemark.native.product.readFileBytesBounded
 import com.framemark.native.product.ProductFileSystem
-import com.framemark.native.shell.PhoneAssetIo
+import com.framemark.native.workflow.storage.PhoneAssetIo
 import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.file.Files

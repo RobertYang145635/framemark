@@ -1,5 +1,7 @@
 package com.framemark.native.library
 
+import com.framemark.native.catalog.model.LibraryCard
+
 /** Active library filters. `null` means "all". */
 data class LibraryFilter(
     val categoryKey: String? = null,

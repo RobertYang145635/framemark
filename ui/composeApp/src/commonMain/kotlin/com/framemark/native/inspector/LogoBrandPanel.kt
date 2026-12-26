@@ -1,5 +1,12 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.logo.LogoBrand
+import com.framemark.native.catalog.logo.LogoBrandCatalog
+import com.framemark.native.catalog.logo.LogoCut
+import com.framemark.native.catalog.logo.LogoVersion
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,12 +50,12 @@ import com.framemark.native.theme.FmRadii
 import com.framemark.native.theme.FmSpacing
 import com.framemark.native.theme.FmType
 import com.framemark.native.workflow.DesignSession
-import com.framemark.native.workflow.UserLogo
-import com.framemark.native.workflow.UserLogoEnv
-import com.framemark.native.workflow.UserLogoImportStatus
-import com.framemark.native.workflow.UserLogoLibrary
-import com.framemark.native.workflow.UserLogoRepository
-import com.framemark.native.workflow.UserLogoSupport
+import com.framemark.native.userlogo.UserLogo
+import com.framemark.native.userlogo.UserLogoEnv
+import com.framemark.native.userlogo.UserLogoImportStatus
+import com.framemark.native.userlogo.UserLogoLibrary
+import com.framemark.native.userlogo.UserLogoRepository
+import com.framemark.native.userlogo.UserLogoSupport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,7 +89,7 @@ fun LogoBrandPanel(
      * 舞台最近一次渲染报告的文本 slot。显式传进来（而不是只靠 CompositionLocal）：
      * slot 是异步到的，显式参数能保证槽表更新后自动匹配重新解析。
      */
-    textSlots: List<com.framemark.native.workflow.TextSlot> = emptyList(),
+    textSlots: List<com.framemark.native.engine.contract.TextSlot> = emptyList(),
     /**
      * 手机端传「打开品牌选择器」的回调：覆盖层面的容器必须是整个编辑器（底板只画
      * 自己的高度，盖不住舞台），所以这里只发请求，由外壳绘制。传 null 时保持桌面

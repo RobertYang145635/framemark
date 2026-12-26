@@ -1,6 +1,6 @@
 package com.framemark.native.shell.phone
 
-import com.framemark.native.inspector.InspectorControl
+import com.framemark.native.catalog.model.InspectorControl
 import com.framemark.native.inspector.OutputPixels
 import com.framemark.native.inspector.OutputSize
 import com.framemark.native.product.ExportFormat
@@ -242,9 +242,11 @@ object PhoneExportOptions {
         settings: ExportSettings,
         value: (InspectorControl) -> Any?,
         engineCanvasPx: Pair<Int, Int>? = null,
+        freeCanvasParams: Map<String, Any?>? = null,
     ): OutputPixels? = OutputSize.applyLongEdge(
         pixels = engineCanvasPx
             ?.let { OutputPixels(it.first, it.second) }
+            ?: freeCanvasParams?.let { OutputSize.freeCanvas(photoWidthPx, photoHeightPx, it) }
             ?: OutputSize.canvas(
                 photoWidthPx = photoWidthPx,
                 photoHeightPx = photoHeightPx,

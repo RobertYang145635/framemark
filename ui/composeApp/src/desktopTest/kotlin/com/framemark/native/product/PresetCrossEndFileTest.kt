@@ -3,7 +3,7 @@ package com.framemark.native.product
 import com.framemark.native.workflow.DesktopProjectController
 import com.framemark.native.workflow.JvmProductFileSystem
 import com.framemark.native.workflow.PresetTransfer
-import com.framemark.native.workflow.SampleFormat
+import com.framemark.native.engine.contract.SampleFormat
 import com.framemark.native.workflow.WorkflowEnv
 import com.framemark.native.workflow.WorkflowPlatform
 import kotlinx.coroutines.CoroutineScope

@@ -2,12 +2,7 @@ package com.framemark.native.userlogo
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import com.framemark.native.workflow.UserLogo
-import com.framemark.native.workflow.UserLogoAsset
-import com.framemark.native.workflow.UserLogoImportStatus
 import com.framemark.native.product.readFileBytesBounded
-import com.framemark.native.workflow.UserLogoLibrary
-import com.framemark.native.workflow.UserLogoRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

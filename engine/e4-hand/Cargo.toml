@@ -3,6 +3,7 @@ name = "fm-e4-hand"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license-file = "../../LICENSE"
 description = "E4: native Skia renderer for the 38 hand TemplateDefs / 69 hand cards (E1b-1 hand data)"
 
 # Own workspace root, like T1c/E2a/E2b; no other engine crate is touched.

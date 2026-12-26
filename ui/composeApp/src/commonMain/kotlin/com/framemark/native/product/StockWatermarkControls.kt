@@ -56,7 +56,7 @@ object StockWatermarkControls {
 /**
  * Where a card's movable-watermark controls sit in its declared control list.
  *
- * Generic on purpose: the phone/desktop model is [com.framemark.native.inspector.InspectorControl]
+ * Generic on purpose: the phone/desktop model is [com.framemark.native.catalog.model.InspectorControl]
  * and the registry model is [ControlSpec]; both answer with `param` through
  * [stockWatermarkPlan]'s `paramOf`.
  *

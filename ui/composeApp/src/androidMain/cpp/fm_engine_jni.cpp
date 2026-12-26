@@ -188,7 +188,8 @@ char *fm_export_png(const char *png_path, const char *icc_path, const char *exif
 char *fm_export_webp(const char *png_path, const char *icc_path, const char *exif_src,
                      int remove_gps, int keep_thumb, int lossless, float quality,
                      const char *out_webp, const char *report_json);
-char *fm_export_jpeg_rgba(const unsigned char *rgba, size_t len, unsigned int w,
+// v2 includes quality. The linker must reject a pre-quality Rust archive.
+char *fm_export_jpeg_rgba_v2(const unsigned char *rgba, size_t len, unsigned int w,
                           unsigned int h, const char *icc_path, const char *exif_src,
                           int remove_gps, int keep_thumb, unsigned int quality,
                           const char *out_jpeg, const char *report_json,
@@ -426,7 +427,7 @@ Java_com_framemark_native_engine_NativeEngineProbe_nativeRenderExportDesign(
   char *json = format == 1
       ? fm_export_webp_rgba(rgba, len, width, height, icc.get(), exif_src_s.get(),
                             remove_gps, keep_thumb, lossless, quality, out.get(), report.get(), render_ms)
-      : fm_export_jpeg_rgba(rgba, len, width, height, icc.get(), exif_src_s.get(),
+      : fm_export_jpeg_rgba_v2(rgba, len, width, height, icc.get(), exif_src_s.get(),
                             remove_gps, keep_thumb, JpegQuality(quality), out.get(),
                             report.get(), render_ms);
   fm_rgba_ir_free(handle);
@@ -488,7 +489,7 @@ Java_com_framemark_native_engine_NativeEngineProbe_nativeRenderExportHand(
   char *json = format == 1
       ? fm_export_webp_rgba(rgba, len, width, height, icc.get(), exif_src_s.get(),
                             remove_gps, keep_thumb, lossless, quality, out.get(), report.get(), render_ms)
-      : fm_export_jpeg_rgba(rgba, len, width, height, icc.get(), exif_src_s.get(),
+      : fm_export_jpeg_rgba_v2(rgba, len, width, height, icc.get(), exif_src_s.get(),
                             remove_gps, keep_thumb, JpegQuality(quality), out.get(),
                             report.get(), render_ms);
   fm_rgba_hand_free(handle);

@@ -1,6 +1,10 @@
 package com.framemark.native.inspector
 
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.groupTextSlots
 import com.framemark.native.workflow.isCurrentTextSlot
 import com.framemark.native.workflow.textSlotControls

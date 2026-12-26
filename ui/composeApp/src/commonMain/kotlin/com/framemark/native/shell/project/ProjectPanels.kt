@@ -1,5 +1,10 @@
-package com.framemark.native.workflow
+package com.framemark.native.shell.project
 
+import com.framemark.native.workflow.NativeEngine
+import com.framemark.native.workflow.ProjectHolder
+import com.framemark.native.shell.preview.NativeStagePreview
+
+import com.framemark.native.engine.contract.DesignSnapshot
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -29,9 +34,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.library.LibraryPreview
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.ui.preview.LibraryPreview
+import com.framemark.native.ui.preview.LibraryPreviewLoader
 import com.framemark.native.product.PhotoDesign
 import com.framemark.native.product.ProjectWatermarkSpec
 import com.framemark.native.theme.FmPalette

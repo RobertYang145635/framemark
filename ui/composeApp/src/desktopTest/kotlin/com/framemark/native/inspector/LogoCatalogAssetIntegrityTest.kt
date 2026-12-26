@@ -1,9 +1,10 @@
 package com.framemark.native.inspector
 
-import com.framemark.native.library.Json
-import com.framemark.native.library.jsonList
-import com.framemark.native.library.jsonMap
-import com.framemark.native.library.jsonString
+import com.framemark.native.catalog.logo.LogoBrandCatalog
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonList
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.util.json.jsonString
 import java.io.File
 import java.security.MessageDigest
 import kotlin.test.Test

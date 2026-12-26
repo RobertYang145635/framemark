@@ -1,5 +1,7 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.shell.batch.BATCH_EXPORT_HINT
+import com.framemark.native.shell.batch.BATCH_QUEUE_HINT
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

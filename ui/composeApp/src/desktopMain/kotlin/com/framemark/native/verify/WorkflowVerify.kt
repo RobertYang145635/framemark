@@ -1,9 +1,9 @@
 package com.framemark.native.verify
 
-import com.framemark.native.inspector.ControlType
+import com.framemark.native.catalog.model.ControlType
 import com.framemark.native.inspector.InspectorDataSource
 import com.framemark.native.inspector.InspectorModelFactory
-import com.framemark.native.inspector.InspectorControl
+import com.framemark.native.catalog.model.InspectorControl
 import com.framemark.native.library.LibraryDataSource
 import com.framemark.native.workflow.BatchItemStatus
 import com.framemark.native.workflow.BatchRunner

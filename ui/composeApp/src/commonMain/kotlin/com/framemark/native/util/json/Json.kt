@@ -1,4 +1,4 @@
-package com.framemark.native.library
+package com.framemark.native.util.json
 
 /**
  * Minimal JSON reader for the bundled E1a data.

@@ -1,5 +1,8 @@
 package com.framemark.native.shell.phone
 
+import com.framemark.native.product.CANVAS_ID
+import com.framemark.native.workflow.message
+import com.framemark.native.workflow.retryPublication
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -44,8 +47,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.framemark.native.library.LibraryCard
-import com.framemark.native.inspector.InspectorControl
+import com.framemark.native.catalog.model.LibraryCard
+import com.framemark.native.catalog.model.InspectorControl
 import com.framemark.native.inspector.OutputPixels
 import com.framemark.native.shell.SAMPLE_EXPORT_REFUSAL
 import com.framemark.native.theme.FmDuration
@@ -58,8 +61,8 @@ import com.framemark.native.theme.FmType
 import com.framemark.native.theme.LocalFmMotionScale
 import com.framemark.native.theme.fmTweenSpec
 import com.framemark.native.workflow.DesignSession
-import com.framemark.native.workflow.DesignSnapshot
-import com.framemark.native.workflow.EngineFailure
+import com.framemark.native.engine.contract.DesignSnapshot
+import com.framemark.native.engine.contract.EngineFailure
 import com.framemark.native.workflow.ExportResult
 import com.framemark.native.workflow.ExportStage
 import com.framemark.native.workflow.FmProgress
@@ -67,8 +70,8 @@ import com.framemark.native.workflow.FmSheet
 import com.framemark.native.workflow.ChoiceChip
 import com.framemark.native.workflow.GhostButton
 import com.framemark.native.workflow.NativeEngine
-import com.framemark.native.workflow.NativeStagePreview
-import com.framemark.native.workflow.OverlaySpec
+import com.framemark.native.shell.preview.NativeStagePreview
+import com.framemark.native.engine.contract.OverlaySpec
 import com.framemark.native.workflow.PreviewGeometry
 import com.framemark.native.workflow.PrimaryButton
 import com.framemark.native.product.ExportFormat
@@ -170,6 +173,7 @@ fun PhoneExportSheet(
         settings = settings,
         value = { control -> session.value(control) },
         engineCanvasPx = engineCanvasPx,
+        freeCanvasParams = design?.takeIf { it.cardId == CANVAS_ID && card?.id == CANVAS_ID }?.params,
     )
 
     // Whether the active photo really carries an Ultra HDR gain map. Read off the UI
@@ -337,13 +341,19 @@ fun PhoneExportSheet(
         publishing = true
         scope.launch {
             try {
-                val published = WorkflowEnv.nativeRender?.exportCommitted(path)
-                val current = result
-                if (current != null && current.path == path) {
-                    result = current.copy(note = published ?: current.note)
-                    session.lastExport = result
+                val previous = result?.takeIf { it.path == path } ?: return@launch
+                val api = WorkflowEnv.nativeRender ?: error("相册服务不可用")
+                val device = platform ?: error("本地存储不可用")
+                val published = previous.retryPublication(device, api)
+                if (published == null) {
+                    note = "本地成片已变化或无法读取，未重试写入相册"
+                    return@launch
                 }
-                note = published
+                if (result?.path == path) {
+                    result = previous.copy(gallery = published)
+                    session.lastExport = result
+                    note = null
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -624,7 +634,7 @@ private fun ColumnScope.ExportDoneContent(
         }
         Spacer(Modifier.height(FmSpacing.md))
         Text(
-            text = "已保存到相册",
+            text = if (result.gallery.published) "已保存到相册" else "已保存到本地",
             style = FmType.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
             color = FmPalette.onSurface,
         )
@@ -653,11 +663,12 @@ private fun ColumnScope.ExportDoneContent(
         )
         Spacer(Modifier.height(FmSpacing.xxs))
         Text(
-            text = "相册 / FrameMark",
+            text = if (result.gallery.published) "相册 / FrameMark" else "FrameMark 本地文件",
             style = FmType.labelSmall.copy(fontSize = 11.5.sp),
             color = FmPalette.onSurfaceMuted,
         )
-        val message = listOfNotNull(result.note, note).distinct().joinToString("；").ifBlank { null }
+        val message = listOfNotNull(result.note, result.gallery.message, note)
+            .distinct().joinToString("；").ifBlank { null }
         if (message != null) {
             Spacer(Modifier.height(FmSpacing.sm))
             Text(
@@ -667,20 +678,22 @@ private fun ColumnScope.ExportDoneContent(
                 textAlign = TextAlign.Center,
             )
         }
-        Spacer(Modifier.height(FmSpacing.lg))
-        Box(
-            modifier = Modifier
-                .heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(FmRadii.pill))
-                .clickable(enabled = !busy, onClick = onRetryPublish)
-                .padding(horizontal = FmSpacing.lg),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = if (publishing) "正在重试写入相册…" else "相册里没看到？重试写入相册",
-                style = FmType.labelSmall.copy(fontSize = 12.sp),
-                color = FmPalette.primaryStrong,
-            )
+        if (result.gallery.retryable || result.gallery.published) {
+            Spacer(Modifier.height(FmSpacing.lg))
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(FmRadii.pill))
+                    .clickable(enabled = !busy, onClick = onRetryPublish)
+                    .padding(horizontal = FmSpacing.lg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (publishing) "正在重试写入相册…" else "相册里没看到？重试写入相册",
+                    style = FmType.labelSmall.copy(fontSize = 12.sp),
+                    color = FmPalette.primaryStrong,
+                )
+            }
         }
     }
     Spacer(Modifier.height(FmSpacing.md))

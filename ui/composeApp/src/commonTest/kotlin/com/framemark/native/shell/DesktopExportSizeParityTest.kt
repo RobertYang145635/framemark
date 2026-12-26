@@ -1,15 +1,17 @@
 package com.framemark.native.shell
 
-import com.framemark.native.inspector.ControlType
-import com.framemark.native.inspector.ControlValue
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.inspector.InspectorControl
-import com.framemark.native.inspector.InspectorSection
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.ControlValue
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.InspectorControl
+import com.framemark.native.catalog.model.InspectorSection
 import com.framemark.native.inspector.OutputPixels
 import com.framemark.native.inspector.OutputSize
 import com.framemark.native.workflow.DesignSession
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.product.ExportSizeMode
+import com.framemark.native.product.CANVAS_ID
+import com.framemark.native.product.PhotoDesign
 import com.framemark.native.product.PhotoRef
 import androidx.compose.ui.unit.IntSize
 import kotlin.test.Test
@@ -26,6 +28,18 @@ import kotlin.test.assertNotEquals
  * 360 / 393 / 430 dp 三种宽度走同一公式。
  */
 class DesktopExportSizeParityTest {
+
+    @Test
+    fun free_canvas_preserves_orientation_and_uses_the_same_size_before_preview_and_after() {
+        val source = photo().copy(widthPx = 900, heightPx = 600, orientation = 6)
+        val glass = PhotoDesign(CANVAS_ID, params = mapOf("frameMode" to "glass"))
+        val expected = OutputPixels(652, 978)
+        val session = DesignSession()
+        assertEquals(expected, stageCanvasPixels(null, session, source, IntSize.Zero, glass))
+        assertEquals(expected, stageExportPixels(null, session, source, IntSize(320, 480), ExportSettings(), glass))
+        val none = glass.copy(params = mapOf("frameMode" to "none"))
+        assertEquals(OutputPixels(600, 900), stageCanvasPixels(null, session, source, IntSize.Zero, none))
+    }
 
     private fun control(param: String, value: Float): InspectorControl = InspectorControl(
         key = "wm-classic::$param",
@@ -61,7 +75,7 @@ class DesktopExportSizeParityTest {
         max = null,
         step = null,
         options = listOf("classic", "simple", "overlay").map {
-            com.framemark.native.inspector.ControlOption(it, it)
+            com.framemark.native.catalog.model.ControlOption(it, it)
         },
         multiline = false,
         declaredDefault = null,

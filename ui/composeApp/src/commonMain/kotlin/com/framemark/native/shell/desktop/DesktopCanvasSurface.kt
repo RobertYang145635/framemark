@@ -40,7 +40,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import com.framemark.native.shell.phone.PreviewGeo
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 
 private fun DrawScope.selection(shape: CanvasShape, unit: Float, hover: CanvasHit?, active: Boolean) {
     val points = CanvasCorner.entries.map { shape.corner(it, unit) }

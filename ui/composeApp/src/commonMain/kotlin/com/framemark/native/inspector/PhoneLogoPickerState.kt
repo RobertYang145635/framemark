@@ -1,5 +1,8 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.logo.LogoBrand
+import com.framemark.native.catalog.logo.LogoCut
+
 /**
  * 手机端品牌字标选择器的纯状态（无 Compose、无资源读取；`PhoneLogoPickerStateTest`
  * 直接测这一层）。

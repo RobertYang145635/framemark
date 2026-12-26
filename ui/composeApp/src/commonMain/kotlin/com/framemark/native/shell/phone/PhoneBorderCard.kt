@@ -46,9 +46,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.library.LibraryLabels
-import com.framemark.native.library.LibraryPreviewLoader
+import com.framemark.native.ui.preview.LibraryPreviewLoader
 import com.framemark.native.shell.PHONE_FRAME_CARD_SIZE_DP
 import com.framemark.native.shell.PhoneProjectRuntime
 import com.framemark.native.shell.desktop.DesktopLibraryThumb
@@ -306,7 +306,7 @@ fun PhoneFramePreview(card: LibraryCard, modifier: Modifier = Modifier) {
         return
     }
     if (card.id == com.framemark.native.product.CANVAS_ID) {
-        com.framemark.native.library.LibraryPreview(card, modifier)
+        com.framemark.native.ui.preview.LibraryPreview(card, modifier)
         return
     }
     val bitmap by produceState<ImageBitmap?>(initialValue = null, card.id, card.previewFile) {

@@ -3,6 +3,7 @@ name = "fm-android-hand"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license-file = "../../LICENSE"
 description = "X1 Android hand-template renderer: e4-hand modules reused read-only, CPU raster, C ABI"
 
 [workspace]

@@ -1,5 +1,8 @@
 package com.framemark.native.inspector
 
+import com.framemark.native.catalog.model.ControlOption
+import com.framemark.native.catalog.model.ControlType
+import com.framemark.native.catalog.model.InspectorControl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -127,7 +130,7 @@ data class CuratedPhotoSize(val widthPx: Int, val heightPx: Int)
  * 保持原来的控件列表。
  */
 data class CuratedTextSlots(
-    val slots: List<com.framemark.native.workflow.TextSlot>,
+    val slots: List<com.framemark.native.engine.contract.TextSlot>,
     val widthPx: Int,
     val heightPx: Int,
 )

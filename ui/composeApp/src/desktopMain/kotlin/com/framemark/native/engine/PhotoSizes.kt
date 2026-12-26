@@ -1,6 +1,5 @@
 package com.framemark.native.engine
 
-import com.framemark.native.workflow.PhotoMetadata
 import java.io.File
 import javax.imageio.ImageIO
 import javax.imageio.ImageReadParam

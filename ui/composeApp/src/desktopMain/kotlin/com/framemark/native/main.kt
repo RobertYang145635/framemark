@@ -110,17 +110,17 @@ fun main() = application {
         // `RecentFramesEnv.store` and falls back to an in-memory store.
         com.framemark.native.library.RecentFramesEnv.store =
             com.framemark.native.shell.desktop.DesktopRecentFramesStore()
-        com.framemark.native.workflow.UserLogoEnv.repository =
+        com.framemark.native.userlogo.UserLogoEnv.repository =
             runCatching { com.framemark.native.userlogo.DesktopUserLogoRepository() }
                 .onFailure { FmLog.info("FM_USER_LOGO_UNAVAILABLE") { "${it.message}"} }
                 .getOrNull()
-        com.framemark.native.workflow.UserLogoEnv.picker =
-            if (com.framemark.native.workflow.UserLogoEnv.repository != null) {
+        com.framemark.native.userlogo.UserLogoEnv.picker =
+            if (com.framemark.native.userlogo.UserLogoEnv.repository != null) {
                 { com.framemark.native.userlogo.DesktopUserLogoPicker.open() }
             } else {
                 null
             }
-        com.framemark.native.inspector.RegistryPorts.provider = com.framemark.native.engine.DesktopRegistryProvider(
+        com.framemark.native.inspector.RegistryPorts.provider = com.framemark.native.inspector.DesktopRegistryProvider(
             com.framemark.native.engine.RegistrySource(com.framemark.native.engine.RegistrySource.devWorkspaceRoot()),
         )
         FmLog.info("FM_START_PLATFORM") { "elapsedMs=${startupElapsedMs()}" }
@@ -133,7 +133,7 @@ fun main() = application {
             .onFailure { FmLog.info("FM_ENGINE_UNAVAILABLE") { "${it.message}"} }
             .getOrNull()
         WorkflowEnv.nativeRender = desktopRender
-        com.framemark.native.workflow.UserLogoSupport.probe =
+        com.framemark.native.userlogo.UserLogoSupport.probe =
             desktopRender?.let { render -> { id: String -> render.supportsUserLogo(id) } }
         FmLog.info("FM_START_ENGINE") { "elapsedMs=${startupElapsedMs()}" }
 
@@ -162,7 +162,7 @@ fun main() = application {
             "dark" -> ThemeMode.Dark
             else -> null
         }
-        val store = runCatching { DesktopAppearanceStore() }
+        val store = runCatching { DesktopAppearanceStore.forDataDir(DesktopWorkflowPlatform.defaultDataDir()) }
             .onFailure { FmLog.info("FM_APPEARANCE_STORE_UNAVAILABLE") { "${it.message}"} }
             .getOrElse { NoPersistenceAppearanceStore }
         val initialSystemDark = systemTheme.isDark()

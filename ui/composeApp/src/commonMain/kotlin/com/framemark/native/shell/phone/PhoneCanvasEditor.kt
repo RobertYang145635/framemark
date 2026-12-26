@@ -24,7 +24,7 @@ import com.framemark.native.shell.canvas.CanvasHit
 import com.framemark.native.shell.canvas.CanvasShape
 import com.framemark.native.shell.canvas.paintDraft
 import com.framemark.native.shell.canvas.rememberArtwork
-import com.framemark.native.workflow.TextSlot
+import com.framemark.native.engine.contract.TextSlot
 import com.framemark.native.workflow.WatermarkSpec
 import kotlin.math.abs
 

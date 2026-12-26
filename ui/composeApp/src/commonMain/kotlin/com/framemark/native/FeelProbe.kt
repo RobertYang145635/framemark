@@ -3,7 +3,6 @@ package com.framemark.native
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
-import com.framemark.native.workflow.WorkflowEnv
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlin.time.TimeMark
@@ -50,15 +49,14 @@ object FeelProbe {
     }
 
     @Composable
-    fun ColdStart(ready: Boolean) {
+    fun ColdStart(ready: Boolean, uptimeMillis: () -> Long?) {
         if (!enabled || !ready || coldLogged) return
         LaunchedEffect(Unit) {
             withFrameNanos { }
             withFrameNanos { }
-            val start = WorkflowEnv.platform?.processStartMillis() ?: return@LaunchedEffect
-            val now = WorkflowEnv.platform?.nowMillis() ?: return@LaunchedEffect
+            val elapsed = uptimeMillis() ?: return@LaunchedEffect
             coldLogged = true
-            FmLog.info("FM_COLD_START") { "totalMs=${now - start}" }
+            FmLog.info("FM_COLD_START") { "totalMs=$elapsed" }
         }
     }
 

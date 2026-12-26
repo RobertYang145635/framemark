@@ -1,5 +1,6 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.shell.preview.TextSlotHighlightOverlay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize

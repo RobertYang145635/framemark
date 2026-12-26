@@ -1,14 +1,16 @@
-package com.framemark.native.engine
+package com.framemark.native.workflow.diagnostics
+
+import com.framemark.native.engine.AndroidNativeRender
 
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.SystemClock
-import com.framemark.native.workflow.DesignSnapshot
+import com.framemark.native.engine.contract.DesignSnapshot
 import com.framemark.native.product.ExportSettings
 import com.framemark.native.workflow.NativeEngine
-import com.framemark.native.workflow.OverlaySpec
+import com.framemark.native.engine.contract.OverlaySpec
 import com.framemark.native.workflow.PhotoSelection
-import com.framemark.native.workflow.SampleFormat
+import com.framemark.native.engine.contract.SampleFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

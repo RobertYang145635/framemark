@@ -4,11 +4,11 @@ import com.framemark.native.engine.DesktopEngineBridge
 import com.framemark.native.engine.EngineCatalog
 import com.framemark.native.engine.EngineConfigException
 import com.framemark.native.engine.RuntimePaths
-import com.framemark.native.library.Json
-import com.framemark.native.library.jsonList
-import com.framemark.native.library.jsonMap
-import com.framemark.native.library.jsonString
-import com.framemark.native.workflow.OverlaySpec
+import com.framemark.native.util.json.Json
+import com.framemark.native.util.json.jsonList
+import com.framemark.native.util.json.jsonMap
+import com.framemark.native.util.json.jsonString
+import com.framemark.native.engine.contract.OverlaySpec
 import java.io.File
 import java.security.MessageDigest
 import javax.imageio.ImageIO

@@ -32,10 +32,10 @@ import com.framemark.native.LaunchOptions
 import com.framemark.native.appVersionLabel
 import com.framemark.native.shell.AboutContent
 import com.framemark.native.shell.AboutText
-import com.framemark.native.inspector.InspectorCardModel
-import com.framemark.native.library.LibraryCard
+import com.framemark.native.catalog.model.InspectorCardModel
+import com.framemark.native.catalog.model.LibraryCard
 import com.framemark.native.product.PhotoRef
-import com.framemark.native.product.toDesignSnapshot
+import com.framemark.native.engine.toDesignSnapshot
 import com.framemark.native.shell.stageCanvasPixels
 import com.framemark.native.theme.FmPalette
 import com.framemark.native.theme.FmRadii
@@ -196,6 +196,7 @@ internal fun DesktopExportSheet(
         // （右栏 / 顶栏 / 手机 / 弹层 / 桥接），不再用预览帧的照片框占比
         // 反推——固定比例模板那里会多算一截（1664 × 1283 vs 真值 1131）。
         canonicalCanvas = stageCanvasPixels(
+            design = activeDesign?.takeIf { it.cardId == exportCard?.id },
             model = (panelModel ?: model)?.takeIf { it.cardId == exportCard?.id },
             session = session,
             photo = activePhoto,
