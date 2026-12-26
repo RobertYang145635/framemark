@@ -8,10 +8,10 @@
 //
 // 用法：
 //   node scripts/native/package-msi.cjs --staging <便携目录> --out <msi路径> \
-//     --version 0.9.0 --label 0.9.0-rc13 --icon resources/brand/framemark.ico \
+//     --version 0.9.1 --label 0.9.1 --icon resources/brand/framemark.ico \
 //     --wix "D:\dev\tmp\wix311\tools"
 //
-// 需要 WiX 3.x 的 heat/candle/light。这里只做本机 QA 包，不做签名。
+// 需要 WiX 3.x 的 heat/candle/light。本步骤生成未签名的 MSI。
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -60,6 +60,7 @@ function main () {
   }
   if (!fs.existsSync(path.join(staging, 'FrameMark.bat'))) throw new Error(`便携目录不像 FrameMark 包: ${staging}`)
   if (!/^\d+\.\d+\.\d+$/.test(args.version)) throw new Error('--version 必须是 X.Y.Z 数字版本')
+  if (args.label.replace(/-rc\d+$/, '') !== args.version) throw new Error('安装器数字版本必须与应用版本一致')
   fs.mkdirSync(path.dirname(out), { recursive: true })
 
   const work = path.join(path.dirname(out), '.msi-work')

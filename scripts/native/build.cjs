@@ -10,6 +10,7 @@ const { createRequire } = require('node:module')
 
 const ROOT = path.resolve(__dirname, '../..')
 const UI = path.join(ROOT, 'ui')
+const PRODUCT_ID = 'com.framemark.native'
 const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, 'toolchain.json'), 'utf8'))
 const PREBUILT_MANIFEST = JSON.parse(fs.readFileSync(path.join(__dirname, 'android-prebuilt-manifest.json'), 'utf8'))
 const ARTIFACT_ROOT = path.resolve(ROOT, process.env.FM_BUILD_ARTIFACT_ROOT || CONFIG.artifactDirectory)
@@ -87,10 +88,8 @@ function parseArgs (args) {
   if (out.releaseQa && !out.release) throw new Error('--release-qa requires --release')
   if (out.releaseQa && out.sign) throw new Error('--release-qa uses the Android debug signing key; do not combine with --sign')
   if (out.package && out.skipGradle) throw new Error('--package needs the Gradle steps; do not combine it with --skip-gradle')
-  // --package and --release-qa both select the release variant's application-id
-  // suffix; --package uses the debug build's suffix (install continuity) and
-  // --release-qa uses its own, so one run can only mean one of them.
-  if (out.package && out.releaseQa) throw new Error('--package builds the release APK with the debug build\'s application-id suffix; do not combine it with --release-qa')
+  // The standalone device variant has its own id and cannot be packaged.
+  if (out.package && out.releaseQa) throw new Error('--release-qa is for isolated device builds and cannot be combined with --package')
   if (out.debugApk && !out.package) throw new Error('--debug-apk is only meaningful with --package: it packages the debug QA APK instead of the release APK')
   if (out.debugApk && (out.release || out.releaseQa || out.sign)) throw new Error('--debug-apk packages the debug QA APK; it cannot be combined with --release, --release-qa or --sign')
   if (out.jobName && !/^[a-zA-Z0-9._-]{1,80}$/.test(out.jobName)) throw new Error('--job-name may contain only letters, digits, dot, underscore and dash')
@@ -101,6 +100,16 @@ function parseArgs (args) {
   if (!out.package) delete out.package
   if (!out.debugApk) delete out.debugApk
   return out
+}
+
+// Only local QA builds may request a release suffix. Gradle also enables the
+// debug keystore and adds "-qa" to versionName when this property is present.
+function releaseIdentity (options) {
+  const productionIntent = Boolean(options.sign || (options.release && !options.releaseQa))
+  const suffix = productionIntent ? null
+    : options.releaseQa ? options.qaReleaseSuffix
+      : options.package ? options.qaSuffix : null
+  return { productionIntent, suffix, applicationId: PRODUCT_ID + (suffix || '') }
 }
 
 function usage () {
@@ -121,9 +130,8 @@ Usage: build-native.cmd [options]
   --skip-gates              mark required gates skipped; the command exits nonzero
   --package                 opt-in release packaging: run the desktop test suite,
                             build the QA-free product jar (-PfmQaSurface=false) and
-                            the arm64 release APK (-PframemarkQaReleaseSuffix=<the
-                            debug build's suffix>, so the app id stays installable
-                            over the debug QA build), stage a jlink runtime, write
+                            the arm64 release APK (product id with --sign, matching
+                            QA id for local --package), stage a jlink runtime, write
                             the portable win64 ZIP + arm64 APK + SHA256SUMS under
                             build/runs/<runId>/deliverables, and smoke the launcher.
                             The APK must not be application-debuggable. Without
@@ -978,7 +986,7 @@ function verifyPackagingSurface () {
 }
 
 
-async function main (options) {
+async function main (options, signingPasswords) {
   if (options.help) { process.stdout.write(usage()); return 0 }
   // WP-FIX1 standalone gate: `--check-desktop-classes <dir>` runs the class
   // manifest check on an existing class root (used by the negative proof and by
@@ -999,6 +1007,7 @@ async function main (options) {
   const desktopRuntimeInputs = verifyDesktopRuntimeInputs()
   const noLegacyWebDependency = verifyNoLegacyWebDependency()
   const androidPackageSourceInputs = verifyAndroidPackageSourceInputs()
+  const { productionIntent, suffix: releaseSuffix, applicationId: releaseApplicationId } = releaseIdentity(options)
   const plan = [
     options.skipEngine ? 'SKIP e2b Cargo build; source-build e4hand and e5-worker' : 'Cargo build e2b, e4hand and e5-worker from repository sources for x86_64-pc-windows-msvc',
     'Stage isolated relocatable Windows QA runtime from repository Android asset ZIP and current desktop manifest',
@@ -1006,15 +1015,15 @@ async function main (options) {
     options.skipGradle
       ? 'SKIP desktop and APK Gradle tasks'
       : options.package && !options.debugApk
-        ? `Gradle desktop compile, Android debug APK and Android release APK (-PframemarkQaReleaseSuffix=${options.qaSuffix})`
+        ? `Gradle desktop compile, Android debug APK and Android release APK (${releaseApplicationId})`
         : 'Gradle desktop compile and Android debug APK',
     options.package
-      ? (options.debugApk ? 'Package the DEBUG QA arm64 APK (not a release artifact; not in SHA256SUMS.txt)' : 'Package the release arm64 APK (must not be debuggable or debug-signed)')
+      ? (options.debugApk ? 'Package the DEBUG QA arm64 APK (not a release artifact; not in SHA256SUMS.txt)' : productionIntent ? 'Package the production-signed release arm64 APK' : 'Package a local QA release APK with the debug key')
       : (options.release ? (options.releaseQa ? 'Gradle isolated debug-signed release QA APK + package/ABI gates' : 'Gradle Android release APK + ABI and source-provenance gates') : 'SKIP Android release APK')
   ]
   if (options.package) plan.push(options.debugApk
     ? 'Gradle desktopTest + QA-free desktopJar (-PfmQaSurface=false); jlink runtime; FrameMark-<versionName>-win64 portable ZIP + DEBUG QA arm64 APK (kept out of SHA256SUMS.txt) + SHA256SUMS; launcher smoke test'
-    : `Gradle desktopTest + QA-free desktopJar (-PfmQaSurface=false); Android release APK with -PframemarkQaReleaseSuffix=${options.qaSuffix}; jlink runtime; FrameMark-<versionName>-win64 portable ZIP + release arm64 APK + SHA256SUMS; launcher smoke test`)
+    : `Gradle desktopTest + QA-free desktopJar (-PfmQaSurface=false); Android release APK (${releaseApplicationId}); jlink runtime; FrameMark-<versionName>-win64 portable ZIP + release arm64 APK + SHA256SUMS; launcher smoke test`)
   const preflight = {
     node: process.version,
     expectedNode: CONFIG.versions.node,
@@ -1446,7 +1455,7 @@ async function main (options) {
   // fmQaSurface variant.
   const gradleIsolationScript = path.join(tmpRoot, 'gradle-isolated-output.init.gradle')
   writeGradleIsolationScript(gradleIsolationScript)
-  const runGradleTask = (id, title, tasks, { projectCacheDir = path.join(tmpRoot, 'gradle-project-cache'), extraArgs = [], stacktrace = options.release, timeoutMs = 90 * 60 * 1000, qaReleaseSuffix } = {}) => {
+  const runGradleTask = (id, title, tasks, { projectCacheDir = path.join(tmpRoot, 'gradle-project-cache'), extraArgs = [], stacktrace = options.release, timeoutMs = 90 * 60 * 1000 } = {}) => {
     const args = ['-Dorg.gradle.appname=gradle', '-classpath', path.join(tools.gradleHome, 'lib', '*'), 'org.gradle.launcher.GradleMain', '--no-daemon',
       '--no-build-cache',
       '--project-cache-dir', projectCacheDir, '--init-script', gradleIsolationScript, `-PframemarkQaSuffix=${options.qaSuffix}`]
@@ -1456,11 +1465,7 @@ async function main (options) {
     if (process.platform === 'win32' && path.parse(UI).root.toLowerCase() !== path.parse(gradleOutputRoot).root.toLowerCase()) {
       args.push('-Pkotlin.incremental=false')
     }
-    // `--package` passes the DEBUG build's suffix to the release variant so the
-    // delivered app id stays `com.framemark.native<qaSuffix>` and an APK can be
-    // installed over the debug QA build. `--release-qa` keeps its own suffix.
-    const releaseSuffix = qaReleaseSuffix !== undefined ? qaReleaseSuffix : (options.releaseQa ? options.qaReleaseSuffix : null)
-    if (releaseSuffix) args.push(`-PframemarkQaReleaseSuffix=${releaseSuffix}`)
+    if (releaseSuffix && tasks.includes(':composeApp:assembleRelease')) args.push(`-PframemarkQaReleaseSuffix=${releaseSuffix}`)
     args.push(...tasks, ...extraArgs)
     if (stacktrace) args.push('--stacktrace')
     const env = { ...envBase, FM_ANDROID_PREBUILT_ROOT: androidPrebuiltRoot, FM_E2B_EXE: engineExe }
@@ -1471,11 +1476,6 @@ async function main (options) {
   // `--debug-apk` escape hatch keeps the debug variant. The two modes never share
   // one Gradle invocation's release task list.
   const packageRelease = Boolean(options.package && !options.debugApk)
-  // Production intent: a plain `--release` run, or any run that requested the
-  // production signing step. A `--package` QA run (no --release/--sign) is not
-  // production intent: its QA-suffixed, debug-key-signed release APK is a
-  // stamped QA artifact (LOCAL_QA_DEBUG_SIGNED_NOT_PUBLISHABLE), not a product.
-  const productionIntent = Boolean(options.sign || (options.release && !options.releaseQa))
   const gradleTasks = [':composeApp:compileKotlinDesktop', ':composeApp:assembleDebug']
   if (options.release || packageRelease) gradleTasks.push(':composeApp:assembleRelease')
   const needsReleaseInputs = Boolean(options.release || packageRelease)
@@ -1489,9 +1489,7 @@ async function main (options) {
     } else if (!tools.java || !tools.gradleLauncher || !tools.androidSdk || !fs.existsSync(tools.java) || !fs.existsSync(tools.gradleLauncher)) {
       steps.push({ id: 'gradle', title: 'Build desktop and Android variants', required: true, status: 'FAIL', exitCode: 1, detail: 'JDK, Gradle or Android SDK is unresolved', log: null })
     } else {
-      const built = await runGradleTask('gradle', 'Build desktop and Android variants', gradleTasks, {
-        qaReleaseSuffix: packageRelease ? options.qaSuffix : undefined
-      })
+      const built = await runGradleTask('gradle', 'Build desktop and Android variants', gradleTasks)
       if (built.status === 'PASS') {
         const debugApk = path.join(gradleOutputRoot, 'composeApp/outputs/apk/debug/composeApp-debug.apk')
         if (fs.existsSync(debugApk)) gates.push(await verifyApk('debug-apk-arm64', debugApk, tools, step, `com.framemark.native${options.qaSuffix}`))
@@ -1603,19 +1601,14 @@ async function main (options) {
   let releasePackageApk = null
   const needsReleaseApk = Boolean(options.release || (options.package && !options.debugApk))
   if (needsReleaseApk) {
-    // `--package` passes -PframemarkQaReleaseSuffix=<debug suffix> to the release
-    // variant, so its app id must equal the debug build's; a plain --release
-    // build carries no suffix. A mismatch here means the release Gradle
-    // invocation did not receive the property.
-    const releaseApplicationId = options.package ? `com.framemark.native${options.qaSuffix}` : 'com.framemark.native'
     const releaseApk = findReleaseApk(gradleOutputRoot)
     if (releaseApk) {
       if (options.releaseQa) {
-        gates.push(await verifyApk('release-qa-apk-arm64', releaseApk, tools, step, `com.framemark.native${options.qaReleaseSuffix}`))
+        gates.push(await verifyApk('release-qa-apk-arm64', releaseApk, tools, step, releaseApplicationId))
         gates.push(await verifyQaSignature(releaseApk, tools, step))
         releasePackageApk = releaseApk
       } else if (options.sign) {
-        const signed = await signRelease(releaseApk, tools, envBase, runRoot, step)
+        const signed = await signRelease(releaseApk, tools, envBase, runRoot, step, signingPasswords)
         gates.push(requiredCheck('release-signature', signed.status, signed.detail || 'signing did not complete'))
         if (signed.status === 'PASS') {
           releasePackageApk = signed.signedApk
@@ -1789,7 +1782,7 @@ async function main (options) {
     // flips the assertion so the escape hatch has to prove it really is the
     // debug QA APK.
     const packageApkSource = options.debugApk ? debugApkPath : releasePackageApk
-    const packageApplicationId = `com.framemark.native${options.qaSuffix}`
+    const packageApplicationId = options.debugApk ? PRODUCT_ID + options.qaSuffix : releaseApplicationId
     let packageApkClassGate = null
     if (!packageApkSource || !fs.existsSync(packageApkSource)) {
       gates.push(requiredCheck(
@@ -1807,7 +1800,7 @@ async function main (options) {
         tools,
         step,
         packageApplicationId,
-        options.debugApk ? null : 'the delivered APK must be the release variant with the debug build\'s application id; check that -PframemarkQaReleaseSuffix=<suffix> reached the release Gradle invocation'
+        `the delivered APK must use ${packageApplicationId} and match version.properties`
       ))
       packageApkClassGate = await verifyApkClass('package-apk-class', packageApkSource, tools, step, {
         qaSuffix: options.qaSuffix,
@@ -2161,7 +2154,15 @@ function findReleaseApk (gradleOutputRoot) {
   return fs.existsSync(dir) ? listFiles(dir).find((file) => file.toLowerCase().endsWith('.apk')) || null : null
 }
 
-async function verifyApk (id, apk, tools, step, expectedApplicationId = 'com.framemark.native', hint = null) {
+function matchesProductBadging (badging, version) {
+  const line = badging.split(/\r?\n/).find((line) => line.startsWith('package: ')) || ''
+  return /^package: name='com\.framemark\.native' /.test(line) &&
+    line.match(/ versionCode='([^']+)'/)?.[1] === version.versionCode &&
+    line.match(/ versionName='([^']+)'/)?.[1] === version.versionName &&
+    !/^application-debuggable\s*$/m.test(badging)
+}
+
+async function verifyApk (id, apk, tools, step, expectedApplicationId = PRODUCT_ID, hint = null) {
   const jarResult = await step(`${id}-entries`, 'Inspect APK native libraries and project license', (logFile) => runProcess(path.join(tools.javaHome, 'bin', 'jar.exe'), ['tf', apk], { cwd: ROOT, env: process.env, logFile, timeoutMs: 30000 }))
   if (jarResult.status !== 'PASS') return requiredCheck(id, 'FAIL', `could not inspect APK: ${apk}${hint ? `; ${hint}` : ''}`)
   const entries = jarResult.stdout.split(/\r?\n/)
@@ -2173,7 +2174,8 @@ async function verifyApk (id, apk, tools, step, expectedApplicationId = 'com.fra
   const aapt = path.join(tools.androidSdk, 'build-tools', CONFIG.versions.androidBuildTools, 'aapt.exe')
   const badging = await step(`${id}-badging`, 'Verify APK application id', (logFile) => runProcess(aapt, ['dump', 'badging', apk], { cwd: ROOT, env: process.env, logFile, timeoutMs: 30000 }))
   const packageMatch = badging.stdout.match(/^package: name='([^']+)'/m)
-  const packageOk = badging.status === 'PASS' && packageMatch?.[1] === expectedApplicationId
+  const packageOk = badging.status === 'PASS' && packageMatch?.[1] === expectedApplicationId &&
+    (expectedApplicationId !== PRODUCT_ID || matchesProductBadging(badging.stdout, readVersionProperties()))
   return requiredCheck(id, onlyArm64 && packageOk ? 'PASS' : 'FAIL', JSON.stringify({ abis, hasEngine, packageOk, expectedApplicationId, actualApplicationId: packageMatch?.[1] || null, apk: path.relative(ROOT, apk).replaceAll(path.sep, '/'), ...(packageOk && onlyArm64 ? {} : { hint }) }))
 }
 
@@ -2212,6 +2214,7 @@ function classifyApkClass ({ debuggable, signerSubjects, applicationId = null, q
     failures.push('the delivered APK is application-debuggable; --package must ship :composeApp:assembleRelease, not composeApp-debug.apk (--debug-apk produces a DEBUGQA artifact, never a release)')
   }
   if (productionIntent) {
+    if (applicationId !== PRODUCT_ID) failures.push(`production APK must use ${PRODUCT_ID}, got ${applicationId || 'unknown'}`)
     if (!signed) failures.push('this is a production-intent run (--release without --release-qa, or --sign) but the delivered APK is not signed; pass --sign with the FM_SIGNING_* production keystore')
     if (debugCertificate) failures.push('this is a production-intent run but the delivered APK is signed with the Android debug certificate (CN=Android Debug); pass --sign with the production keystore (FM_SIGNING_*)')
   } else if (!signed) {
@@ -2282,14 +2285,15 @@ async function verifyQaSignature (apk, tools, step) {
   )
 }
 
-async function signRelease (apk, tools, envBase, runRoot, step) {
+async function signRelease (apk, tools, envBase, runRoot, step, signingPasswords) {
   const keys = ['FM_KEYSTORE_PATH', 'FM_KEY_ALIAS', 'FM_KEYSTORE_PASSWORD', 'FM_KEY_PASSWORD', 'FM_SIGNING_CERT_SHA256']
-  const missing = keys.filter((key) => !process.env[key])
+  const signingEnv = { ...envBase, ...signingPasswords }
+  const missing = keys.filter((key) => !signingEnv[key])
   if (missing.length) return { status: 'FAIL', detail: `missing signing variables: ${missing.join(', ')}` }
   const apksignerJar = path.join(tools.androidSdk, 'build-tools', CONFIG.versions.androidBuildTools, 'lib', 'apksigner.jar')
   const signedApk = path.join(runRoot, 'artifacts', 'release-signed.apk')
   const signArgs = ['-jar', apksignerJar, 'sign', '--ks', process.env.FM_KEYSTORE_PATH, '--ks-key-alias', process.env.FM_KEY_ALIAS, '--ks-pass', 'env:FM_KEYSTORE_PASSWORD', '--key-pass', 'env:FM_KEY_PASSWORD', '--out', signedApk, apk]
-  const sign = await step('sign-release', 'Sign Android release APK', (logFile) => runProcess(tools.java, signArgs, { cwd: ROOT, env: envBase, logFile, timeoutMs: 5 * 60 * 1000 }))
+  const sign = await step('sign-release', 'Sign Android release APK', (logFile) => runProcess(tools.java, signArgs, { cwd: ROOT, env: signingEnv, logFile, timeoutMs: 5 * 60 * 1000 }))
   if (sign.status !== 'PASS') return { status: 'FAIL', detail: 'apksigner failed' }
   const verify = await step('verify-signature', 'Verify signed APK certificate', (logFile) => runProcess(tools.java, ['-jar', apksignerJar, 'verify', '--verbose', '--print-certs', signedApk], { cwd: ROOT, env: envBase, logFile, timeoutMs: 5 * 60 * 1000 }))
   const actual = (verify.stdout.match(/certificate SHA-256 digest:\s*([0-9a-f]+)/i) || [])[1] || ''
@@ -2552,7 +2556,13 @@ if ($result.ok) { exit 0 } else { exit 1 }
 
 function runCli () {
   const options = parseArgs(process.argv.slice(2))
-  return main(options).then((code) => { process.exitCode = code }).catch((error) => {
+  // Gradle, Cargo, tests and launchers do not need access to signing passwords.
+  const signingPasswords = {}
+  for (const key of ['FM_KEYSTORE_PASSWORD', 'FM_KEY_PASSWORD']) {
+    if (options.sign && process.env[key]) signingPasswords[key] = process.env[key]
+    delete process.env[key]
+  }
+  return main(options, signingPasswords).then((code) => { process.exitCode = code }).catch((error) => {
     process.stderr.write(`FrameMark build error: ${error.stack || error.message}\n`)
     process.exitCode = 2
   })
@@ -2572,6 +2582,8 @@ module.exports = {
   enumerateDebugGuardedIntentHooks,
   findQaSurfaceSources,
   hasProjectLicense,
+  matchesProductBadging,
+  releaseIdentity,
   parseChecksumLines,
   purgePublishableDeliverables,
   qaSurfaceClassOffenders,

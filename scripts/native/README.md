@@ -129,20 +129,19 @@ requires a PASSing `desktop-runtime` step and source-built Android libraries, so
 `--skip-engine` and `--skip-android-native` cannot produce a package in the same
 run.
 
-`--package` builds and ships the **release** variant: the Gradle invocation adds
-`:composeApp:assembleRelease` and passes
-`-PframemarkQaReleaseSuffix=<the debug build's suffix>`, so the delivered app id
-stays `com.framemark.native<qaSuffix>` (installable over the debug QA build). The
-delivered APK is gated before it is copied and must never be
-`application-debuggable`. Without `--sign` the release variant keeps the Android
-debug key on purpose, so the artifact is stamped unmistakably: `SHA256SUMS.txt`
-starts with `QA ARTIFACT — DEBUG-SIGNED, NOT PUBLISHABLE` and the report
-classifies it `LOCAL_QA_DEBUG_SIGNED_NOT_PUBLISHABLE` (the QA-suffixed app id is
-not the product id). Pass `--package --sign` with the `FM_SIGNING_*` variables
-(the certificate fingerprint is checked against `FM_SIGNING_CERT_SHA256`) for a
-production-signed package. A production-intent run (`--release` without
-`--release-qa`, or `--sign`) fails when the delivered APK is unsigned or carries
-the Android debug certificate.
+`--package --sign` assembles the production release without a QA suffix. It
+requires `FM_KEYSTORE_PATH`, `FM_KEY_ALIAS`, `FM_KEYSTORE_PASSWORD`,
+`FM_KEY_PASSWORD` and the expected public fingerprint `FM_SIGNING_CERT_SHA256`.
+Keep private signing material outside the checkout. The driver passes the
+passwords only to the signing process. It verifies the signer fingerprint,
+`com.framemark.native`, both versions from `version.properties` and the absence
+of `application-debuggable`. A signed QA identifier fails the production gate.
+
+`--package` alone builds a local release with the debug build's suffix,
+the Android debug key and a `-qa` version name. It can update a matching QA
+installation. The report classifies it as `LOCAL_QA_DEBUG_SIGNED_NOT_PUBLISHABLE`
+and stamps the checksum file with `QA ARTIFACT — DEBUG-SIGNED, NOT PUBLISHABLE`.
+Keep it separate from production deliverables.
 
 `--package --debug-apk` is the explicit escape hatch: it produces
 `FrameMark-<versionName>-arm64-DEBUGQA.apk` from `composeApp-debug.apk`, keeps it

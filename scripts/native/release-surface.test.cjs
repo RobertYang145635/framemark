@@ -15,6 +15,8 @@ const {
   enumerateDebugGuardedIntentHooks,
   findQaSurfaceSources,
   hasProjectLicense,
+  matchesProductBadging,
+  releaseIdentity,
   parseChecksumLines,
   purgePublishableDeliverables,
   qaSurfaceClassOffenders,
@@ -368,6 +370,41 @@ test('a production-intent run refuses an unsigned APK', () => {
   assert.match(result.failures.join(' | '), /not signed/)
 })
 
+test('signing uses the product id while local release builds keep their distinct QA ids', () => {
+  const options = { qaSuffix: QA_SUFFIX, qaReleaseSuffix: '.qaIsolated' }
+  for (const flags of [{ package: true, sign: true }, { release: true, sign: true }, { package: true, release: true }, { release: true }]) {
+    assert.deepEqual(releaseIdentity({ ...options, ...flags }), {
+      productionIntent: true, applicationId: 'com.framemark.native', suffix: null
+    })
+  }
+  assert.deepEqual(releaseIdentity({ ...options, package: true }), {
+    productionIntent: false, applicationId: QA_APP_ID, suffix: QA_SUFFIX
+  })
+  assert.deepEqual(releaseIdentity({ ...options, release: true, releaseQa: true }), {
+    productionIntent: false, applicationId: 'com.framemark.native.qaIsolated', suffix: '.qaIsolated'
+  })
+})
+
+test('production badging must match the exact version, code, application ID and debug state', () => {
+  const version = { versionName: '0.9.1', versionCode: '61' }
+  const line = "package: name='com.framemark.native' versionCode='61' versionName='0.9.1' platformBuildVersionName='16'"
+  assert.equal(matchesProductBadging(line + '\r\n', version), true)
+  for (const bad of [line.replace('native', 'native.qa'), line.replace('0.9.1', '0.9.1-qa'),
+    line.replace('61', '60'), line + '\r\napplication-debuggable\r\n', '']) {
+    assert.equal(matchesProductBadging(bad, version), false)
+  }
+})
+
+test('a non-debug certificate cannot turn an isolated or unknown app into a production package', () => {
+  for (const applicationId of [QA_APP_ID, 'com.framemark.native.qaOther', 'com.framemark.app', null]) {
+    const result = classifyApkClass({
+      debuggable: false, signerSubjects: [RELEASE_CERT], applicationId, qaSuffix: QA_SUFFIX, productionIntent: true
+    })
+    assert.equal(result.classification, 'NOT_PUBLISHABLE')
+    assert.match(result.failures.join(' | '), /production APK must use/)
+  }
+})
+
 test('production intent refuses the debug certificate and accepts the production certificate', () => {
   const debugSigned = classifyApkClass({
     debuggable: false,
@@ -381,7 +418,7 @@ test('production intent refuses the debug certificate and accepts the production
   const production = classifyApkClass({
     debuggable: false,
     signerSubjects: [RELEASE_CERT],
-    applicationId: QA_APP_ID,
+    applicationId: 'com.framemark.native',
     qaSuffix: QA_SUFFIX,
     productionIntent: true
   })
