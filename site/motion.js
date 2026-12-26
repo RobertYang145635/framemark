@@ -13,8 +13,10 @@
   const front = el(".front");
   const rear = el(".rear");
   const negative = el(".negative");
-  const label = el(".front .film-label");
-  const mark = el(".film-signature");
+  const finishes = all(".finish");
+  const [oppo, xiaomi, strip] = finishes;
+  const printBack = el(".rear img");
+  const portraitMode = matchMedia("(max-aspect-ratio: 9/10)");
   const captions = all(".story-copy > div");
   const buttons = all(".track button");
   const play = el(".play");
@@ -34,20 +36,35 @@
   let playing = 0;
   let position = 0;
   let lastStep = -1;
+  let setName = "";
+
+  function loadPrints() {
+    if (reduced.matches) return;
+    const scene = portraitMode.matches ? "tower" : "dusk";
+    if (setName === scene) return;
+    setName = scene;
+    for (const img of finishes) {
+      img.src = "prints/" + scene + "-" + img.dataset.style + ".webp";
+    }
+    if (!printBack.getAttribute("src")) printBack.src = printBack.dataset.src;
+  }
+  function loaded(img) {
+    return img.complete && img.naturalWidth > 0;
+  }
 
   // Layout is measured on resize. The scroll handler only updates the scene.
   function measure() {
     story.classList.toggle("live", !reduced.matches);
     tour.hidden = reduced.matches;
     const w = stage.clientWidth, h = stage.clientHeight;
-    const imageH = negative.offsetHeight;
-    const fill = Math.max(w / negative.offsetWidth * 1.025, h / imageH * (w < h ? 1.205 : 1.14));
+    const portrait = portraitMode.matches;
+    const printW = front.offsetWidth;
+    const heightAt = img => loaded(img) ? printW * img.naturalHeight / img.naturalWidth : printW * (portrait ? 1.5 : .74);
     view = {
-      w, h, imageH, fill,
-      width: front.offsetWidth, inset: negative.offsetTop,
-      label: label.offsetHeight,
+      w, h, width: printW, portrait, paper: finishes.map(heightAt),
+      imageW: negative.offsetWidth, imageH: negative.offsetHeight,
+      backW: rear.offsetWidth,
       extent: Math.max(0, story.offsetHeight - h),
-      portrait: w / h < .92,
       short: short.matches
     };
     lastStep = -1;
@@ -55,23 +72,16 @@
   }
 
   function draw(p) {
-    const { w, h, imageH, fill, width, label: lh, portrait, short } = view;
+    const { w, h, imageH, imageW, width, portrait, short, paper, backW } = view;
     const framed = ease(.03, .318, p);
-    const signed = ease(.41, .63, p);
+    const changed = ease(.415, .619, p);
     const spread = ease(.718, .972, p);
-    const unframed = signed * (1 - spread);
-    const paired = Math.min(1, w / width * (portrait ? .617 : .422),
-      h / width * (portrait ? .47 : .75), short ? .63 : 1);
-    const scale = mix(mix(mix(fill, 1, framed), 1.14, signed), paired, spread);
-    // Keep the full-screen photo sharp. Perspective rasterizes it at print size.
-    const tilt = framed < 1 ? 3 * Math.sin(ease(.76, 1, framed) * Math.PI) : 0;
+    const paired = Math.min(.83, w / width * (portrait ? .495 : .416), short ? .65 : 1);
+    const scale = mix(1 + .032 * Math.sin(Math.PI * changed), paired, spread);
     const center = short ? w * .224 * framed : 0;
-    const dx = Math.min(w * (short ? .064 : .214), paired * width * .49) * (portrait ? .56 : 1);
-    const dy = h * (portrait ? .114 : short ? .087 : .013);
-    // Anchor the summit in the empty space between wordmark and caption at any aspect ratio.
-    const openingY = Math.min(h * ((portrait ? .39 : .362) - .55) + imageH * fill * .169,
-      imageH * fill * .5 - h * .561) - view.inset * fill * .5;
-    const y = openingY * (1 - framed) + unframed * lh / 2;
+    const dx = Math.min(w * (short ? .064 : .214), paired * width * .48) * (portrait ? .68 : 1);
+    const dy = h * (portrait ? .067 : short ? .056 : .019);
+    const y = h * (short ? 0 : portrait ? .016 : .045);
     const openingAlpha = 1 - ease(.008, .132, p);
     const controls = ease(.113, .216, p);
     cover.style.opacity = openingAlpha;
@@ -82,21 +92,32 @@
     player.style.opacity = skip.style.opacity = controls;
     player.style.transform = "translateY(" + (1 - controls) * 18 + "px)";
 
-    front.style.transform = "translate(-50%,-50%) translate3d(" + (center - dx * spread) + "px," +
-      (y + dy * spread) + "px,0) rotateX(" + tilt +
-      "deg) rotateY(" + Math.sin(signed * Math.PI) * -6.5 + "deg) rotateZ(" +
-      (-4.4 * spread - 1.9 * Math.sin(framed * Math.PI)) + "deg) scale(" + scale + ")";
-    rear.style.transform = "translate(-50%,-50%) translate3d(" + (center + dx * spread) + "px," +
-      mix(42, -dy, spread) + "px,0) rotate(" + mix(-12, 5.6, spread) + "deg) scale(" +
-      mix(paired * .82, paired, spread) + ")";
-    rear.style.opacity = ease(.718, .846, p);
-    front.style.backgroundColor = "rgba(255,255,255," + (1 - unframed) * ease(.15, .24, p) + ")";
-    front.style.boxShadow = unframed > .015 ? "none" : "";
-    negative.style.transform = "translateY(" + (1 - framed) * lh * .5 + "px) scale(" + (1 + unframed * .066) + ")";
-    label.style.opacity = ease(.206, .322, p) * (1 - unframed);
-    label.style.transform = "translateY(" + -28 * unframed + "%)";
-    mark.style.opacity = ease(.48, .591, p) * (1 - spread);
-    mark.style.clipPath = "inset(0 " + (100 - ease(.49, .625, p) * 100) + "% 0 0)";
+    // The negative stays at its native display size, then shrinks into the
+    // photo area of the real print. No low-resolution backing layer is enlarged.
+    const rawH = imageH * width / imageW;
+    const sourceY = (y - (paper[0] - rawH) / 2) * framed;
+    const panX = portrait ? -Math.min((imageW - w) / 2, imageW * .047) : 0;
+    negative.style.transform = "translate(-50%,-50%) translate(" + (center + panX * (1 - framed)) +
+      "px," + sourceY + "px) scale(" + mix(1.001, width / imageW, framed) + ")";
+    const reveal = loaded(oppo) ? ease(.277, .323, p) : 0;
+    const toXiaomi = loaded(xiaomi) ? changed : 0;
+    const toFilm = loaded(strip) ? ease(.716, .85, p) : 0;
+    const ready = Math.max(reveal,toXiaomi,toFilm);
+    negative.style.opacity = 1 - ready;
+    front.style.opacity = ready;
+    const top = -mix(mix(paper[0], paper[1], toXiaomi), paper[2], toFilm) / 2;
+    front.style.transform = "translateX(-50%) translate(" + (center - dx * spread) +
+      "px," + (y + dy * spread) + "px) rotate(" + (-5.5 * spread) + "deg) scale(" + scale + ")";
+    for (const img of finishes) img.style.transform = "translateY(" + top + "px)";
+    oppo.style.opacity = toXiaomi === 1 || toFilm === 1 ? 0 : 1;
+    xiaomi.style.opacity = toFilm === 1 ? 0 : 1;
+    xiaomi.style.clipPath = "inset(0 " + (100 - 100 * toXiaomi) + "% 0 0)";
+    strip.style.opacity = toFilm;
+    const rearScale = Math.min(.89, w / backW * (portrait ? .55 : short ? .26 : .414), h / backW * .58);
+    rear.style.transform = "translate(-50%,-50%) translate(" + (center + dx * spread) +
+      "px," + (y + mix(40, -dy, spread)) + "px) rotate(" + mix(-9, 6.2, spread) +
+      "deg) scale(" + mix(rearScale * .7, rearScale, spread) + ")";
+    rear.style.opacity = loaded(printBack) ? ease(.735, .874, p) : 0;
     stage.style.setProperty("--shade", 1 - framed);
     let step = 0;
     captions.forEach((caption, i) => {
@@ -120,6 +141,7 @@
     nav.classList.toggle("scrolled", scrollY > 75);
     if (!view.extent || reduced.matches) return;
     const p = clamp(scrollY / view.extent);
+    if (p > 0 && scrollY <= view.extent + view.h) loadPrints();
     if (position !== p || lastStep < 0) {
       position = p;
       draw(p);
@@ -135,6 +157,7 @@
   function start() {
     if (playing) { pause(); return; }
     if (reduced.matches) return;
+    loadPrints();
     const from = position >= .985 ? 0 : position;
     const began = performance.now();
     play.classList.add("playing");
@@ -152,7 +175,7 @@
   function configure() {
     pause();
     if (reduced.matches) {
-      [cover, title, intro, front, rear, negative, label, mark, stage].forEach(e => e.removeAttribute("style"));
+      [cover, title, intro, front, rear, negative, stage, ...finishes].forEach(e => e.removeAttribute("style"));
       cover.inert = false;
       player.hidden = skip.hidden = true;
       captions.forEach(e => {e.removeAttribute("style"); e.setAttribute("aria-hidden", "true");});
@@ -160,6 +183,8 @@
     measure();
   }
 
+  [...finishes,printBack].forEach(img => img.addEventListener("load", measure));
+  portraitMode.addEventListener("change", () => { if (setName) loadPrints(); configure(); });
   configure();
   tour.addEventListener("click", start);
   play.addEventListener("click", start);
@@ -178,7 +203,13 @@
     if (view.w !== stage.clientWidth || view.h !== stage.clientHeight) configure();
   });
   reduced.addEventListener("change", configure);
-  addEventListener("load", measure);
+  addEventListener("load", () => {
+    measure();
+    if (scrollY <= view.extent && !navigator.connection?.saveData) {
+      if ("requestIdleCallback" in window) requestIdleCallback(loadPrints,{timeout:1500});
+      else setTimeout(loadPrints,450);
+    }
+  });
   if (document.fonts) document.fonts.ready.then(measure);
   if ("IntersectionObserver" in window && !reduced.matches) {
     const observer = new IntersectionObserver(entries => {
@@ -188,7 +219,7 @@
         observer.unobserve(item.target);
       }
     }, {rootMargin:"0px 0px -3% 0px"});
-    all(".portfolio-title,.studio,.features article,.block > div,.migration .section-title,.steps li").forEach(node => {
+    all(".portfolio-title,.studio,.brand-copy,.brand-play,.features article,.block > div,.migration .section-title,.steps li").forEach(node => {
       node.classList.add("rise","waiting");
       node.style.setProperty("--delay", Math.min(3, Array.from(node.parentNode.children).indexOf(node)) * 70 + "ms");
       observer.observe(node);

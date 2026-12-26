@@ -4,21 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07121e">
-  <title>框印 FrameMark · 照片边框与水印 | Android 和 Windows 下载</title>
-  <meta name="description" content="框印为照片添加相机边框、拍摄参数与自定义水印。187 款边框，支持无边框、自由画布和批量导出。下载 FrameMark 0.9.2 正式版或迁移 Android RC60、RC61 的工程。">
+  <title>框印 FrameMark · OPPO、小米风格水印与原创边框</title>
+  <meta name="description" content="用框印给手机或相机照片加上 OPPO 哈苏、小米徕卡风格水印，试试原创胶片边框和个人签名。187 款边框，102 个品牌的 Logo。支持 Android 与 Windows，本地处理照片。">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="框印 FrameMark · 为照片落款">
-  <meta property="og:description" content="照片边框、参数水印与批量导出。在 Android 和 Windows 上离线创作。">
-  <meta property="og:image" content="https://yhy145635.cc.cd/assets/alpine.webp">
+  <meta property="og:title" content="框印 FrameMark · 一张照片，百种落款">
+  <meta property="og:description" content="保留真实机型和曝光参数，自由切换 OPPO、小米风格水印、框印原创边框和个人签名。">
+  <meta property="og:image" content="https://yhy145635.cc.cd/prints/dusk-xiaomi.webp">
   <meta property="og:url" content="https://yhy145635.cc.cd/">
   <link rel="canonical" href="https://yhy145635.cc.cd/">
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
-  <link rel="preload" as="image" href="assets/alpine.webp" fetchpriority="high">
   <link rel="preload" as="font" href="assets/inter.woff2" type="font/woff2" crossorigin>
-  <link rel="preload" as="font" href="assets/han.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="assets/han-photo.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="gallery.css">
   <script src="site.js" defer></script>
   <script src="motion.js" defer></script>
 </head>
@@ -59,9 +59,9 @@
       </a>
       <nav aria-label="主导航">
         <a href="#preview">样片</a>
+        <a href="#brands" class="brand-link">Logo 库</a>
         <a href="#migrate">旧版迁移</a>
         <a href="#release" class="wide">更新说明</a>
-        <a class="wide" href="https://github.com/RobertYang145635/framemark">GitHub<svg class="ico" aria-hidden="true"><use href="#external"/></svg></a>
         <a href="#download" class="nav-download">下载</a>
       </nav>
     </div>
@@ -71,45 +71,45 @@
     <section id="story" class="story" aria-label="框印产品演示">
       <div class="stage">
         <div class="films" aria-hidden="true">
-          <div class="film rear">
-            <img src="assets/lake.webp" width="1672" height="941" alt="">
-            <div class="film-label"><strong>BLUE HOUR</strong><span>100 mm　ƒ/5.6　1/125 s　ISO 400</span></div>
-          </div>
+          <picture class="negative">
+            <source media="(max-aspect-ratio: 9/10)" srcset="prints/tower.webp 1342w, prints/tower-xl.webp 2064w, prints/tower-hi.webp 2477w" sizes="max(100vw, 72svh)">
+            <img src="prints/dusk.webp" srcset="prints/dusk.webp 2000w, prints/dusk-xl.webp 3272w, prints/dusk-hi.webp 4096w" sizes="max(100vw, 159svh)" width="2000" height="1264" alt="" fetchpriority="high">
+          </picture>
+          <div class="film rear"><img data-src="prints/lotus-instant.webp" width="1720" height="1362" alt=""></div>
           <div class="film front">
-            <div class="negative">
-              <img src="assets/alpine.webp" width="1672" height="941" alt="" fetchpriority="high">
-              <span class="film-signature">© FrameMark</span>
-            </div>
-            <div class="film-label"><strong>ALPENGLOW</strong><span>180 mm　ƒ/8　1/320 s　ISO 100</span></div>
+            <img class="finish oppo" data-style="oppo" alt="">
+            <img class="finish xiaomi" data-style="xiaomi" alt="">
+            <img class="finish filmstrip" data-style="film" alt="">
           </div>
         </div>
         <div class="opening">
           <h1 aria-label="FrameMark"><span>FrameMark</span></h1>
           <div class="opening-copy">
-            <h2>为照片落款。</h2>
-            <p>相机边框与参数水印，尽在你的手机和电脑。</p>
+            <h2>一张照片，百种落款。</h2>
+            <p>从 OPPO、小米风格水印，<br>到框印原创边框和你的签名。</p>
             <div class="actions">
               <a href="#download" class="btn solid">下载 0.9.2<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
               <button type="button" class="btn glass" data-tour hidden><svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M5 3.1c0-.75.82-1.25 1.49-.85l9 5.9a1 1 0 0 1 0 1.7l-9 5.9A.99.99 0 0 1 5 14.9z"/></svg>播放演示</button>
             </div>
           </div>
           <div class="caption-line" aria-hidden="true">
-            <span>ALPENGLOW</span>
+            <span>Panasonic DC-S1</span>
             <svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg>
-            <span>180 mm　ƒ/8　1/320 s　ISO 100</span>
+            <span class="landscape-exif">35 mm　ƒ/8　1/80 s　ISO 640</span>
+            <span class="portrait-exif">50 mm　ƒ/1.8　1/60 s　ISO 1600</span>
           </div>
         </div>
         <div class="story-copy">
-          <div><p>01　/　参数边框</p><h2>把拍摄参数，排进留白。</h2></div>
-          <div><p>02　/　仅水印</p><h2>收起边框，只留署名。</h2></div>
-          <div><p>03　/　批量导出</p><h2>一种排版，一组作品。</h2></div>
+          <div><p>01　/　OPPO 哈苏风格</p><h2>一行参数，一点橙。</h2></div>
+          <div><p>02　/　小米徕卡风格</p><h2>换上熟悉的徕卡红点。</h2></div>
+          <div><p>03　/　框印原创</p><h2>一卷胶片，一张拍立得。</h2></div>
         </div>
         <div class="transport" hidden>
           <div class="track" role="group" aria-label="选择演示步骤">
             <button type="button" aria-pressed="true">原片</button>
-            <button type="button" aria-pressed="false">边框</button>
-            <button type="button" aria-pressed="false">水印</button>
-            <button type="button" aria-pressed="false">成组</button>
+            <button type="button" aria-pressed="false">OPPO</button>
+            <button type="button" aria-pressed="false">小米</button>
+            <button type="button" aria-pressed="false">原创</button>
           </div>
           <button class="play" type="button" aria-label="播放演示" title="播放演示">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
@@ -123,57 +123,74 @@
       <div class="shell">
         <div class="portfolio-title">
           <div>
-            <p class="eyebrow">边框与水印</p>
-            <h2 id="preview-title">留白，或只留风景。</h2>
+            <p class="eyebrow">实拍样片　/　Panasonic DC-S1</p>
+            <h2 id="preview-title">一台松下，五种落款。</h2>
           </div>
-          <p>从 187 款边框里选一种。<br>也可以去掉边框，只加自己的水印。</p>
+          <p>框印从复刻 OPPO、小米的经典水印起步。<br>换个排版，机型和曝光参数仍取自原片。</p>
         </div>
-        <figure class="studio" aria-label="照片排版预览">
-          <div class="print-space">
-            <div class="print" id="print" data-look="paper" data-scene="lake">
-              <div class="photo">
-                <img id="shot" src="assets/lake.webp" alt="晨雾中的湖泊与划船人" width="1672" height="941" loading="lazy">
-                <span class="signature" aria-hidden="true">© FrameMark</span>
-              </div>
-              <div class="caption">
-                <div class="shot-name" id="shot-name">BLUE HOUR</div>
-                <span class="params" id="params">100 mm　ƒ/5.6　1/125 s　ISO 400</span>
-              </div>
-            </div>
+        <figure class="studio" aria-label="实拍成片对比">
+          <div class="proof">
+            <a class="print" id="print" data-look="oppo" data-scene="lotus" href="prints/large/lotus-oppo.webp" aria-label="放大查看成片">
+              <img id="shot" src="prints/lotus-oppo.webp" alt="松下 DC-S1 拍摄的荷花，套用 OPPO 哈苏风格边框" width="1720" height="1331" loading="lazy">
+            </a>
           </div>
           <figcaption>
-            <div class="toolbar" hidden>
-              <div role="group" aria-label="选择边框样式" class="looks">
-                <button data-look="paper" aria-pressed="true"><i></i>白边</button>
-                <button data-look="night" aria-pressed="false"><i></i>黑边</button>
-                <button data-look="mist" aria-pressed="false"><i></i>虚化</button>
-                <button data-look="mark" aria-pressed="false"><i></i>仅水印</button>
-              </div>
-              <button id="swap" type="button" aria-label="换一张样片"><svg class="ico" aria-hidden="true"><use href="#swap-icon"/></svg>换张照片</button>
+            <div class="looks" role="group" aria-label="选择样片风格" hidden>
+              <button type="button" data-look="oppo" aria-pressed="true"><span>OPPO</span><small>哈苏风格</small></button>
+              <button type="button" data-look="xiaomi" aria-pressed="false"><span>小米</span><small>徕卡风格</small></button>
+              <button type="button" data-look="film" aria-pressed="false"><span>胶片</span><small>框印原创</small></button>
+              <button type="button" data-look="instant" aria-pressed="false"><span>拍立得</span><small>框印原创</small></button>
+              <button type="button" data-look="sign" aria-pressed="false"><span>签名</span><small>无边框</small></button>
             </div>
-            <span class="sr-only" role="status" id="preview-status">湖上晨雾，白边。拍摄参数为排版示例。</span>
+            <div class="toolbar">
+              <button id="swap" type="button" aria-label="换一张样片" hidden><svg class="ico" aria-hidden="true"><use href="#swap-icon"/></svg>换张照片</button>
+              <a id="enlarge" href="prints/large/lotus-oppo.webp"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5M7.5 10.5h6m-3-3v6"/></svg>看大图</a>
+            </div>
+            <span class="sr-only" role="status" id="preview-status">荷花，OPPO 哈苏风格。</span>
           </figcaption>
         </figure>
+        <p class="image-note">三张实拍照片，均由框印 0.9.2 导出。切换样式，或放大查看水印细节。</p>
+        <noscript><p class="static-links"><a href="prints/large/lotus-xiaomi.webp">小米徕卡风格</a>　<a href="prints/large/lotus-film.webp">胶片齿孔</a>　<a href="prints/large/lotus-instant.webp">拍立得</a>　<a href="prints/large/lotus-sign.webp">无边框签名</a></p></noscript>
+      </div>
+    </section>
+    <section class="brands shell" id="brands" aria-labelledby="brand-title">
+      <div class="brand-copy">
+        <p class="kicker">品牌 Logo 库</p>
+        <h2 id="brand-title">102 个品牌。<br>391 个版本。</h2>
+        <p>支持的模板可以按照片里的相机品牌自动匹配 Logo，也可以自己挑选字标和图案，或导入个人标志。</p>
+      </div>
+      <div class="brand-play">
+        <div class="brands-row" role="group" aria-label="切换成片上的品牌 Logo" hidden>
+          <button type="button" data-brand="canon" aria-pressed="true"><img src="prints/mark-canon.webp" alt="Canon" loading="lazy"></button>
+          <button type="button" data-brand="nikon" aria-pressed="false"><img src="prints/mark-nikon.webp" alt="Nikon" loading="lazy"></button>
+          <button type="button" data-brand="sony" aria-pressed="false"><img src="prints/mark-sony.webp" alt="Sony" loading="lazy"></button>
+          <button type="button" data-brand="fujifilm" aria-pressed="false"><img src="prints/mark-fujifilm.webp" alt="Fujifilm" loading="lazy"></button>
+          <button type="button" data-brand="leica" aria-pressed="false"><img src="prints/mark-leica.webp" alt="Leica" loading="lazy"></button>
+          <button type="button" data-brand="hasselblad" aria-pressed="false"><img src="prints/mark-hasselblad.webp" alt="Hasselblad" loading="lazy"></button>
+        </div>
+        <a class="brand-sample" href="prints/large/print-canon.webp" aria-label="放大查看品牌标志与拍摄参数">
+          <img id="logo-proof" src="prints/print-canon.webp" loading="lazy" alt="经典双行模板，手动选择 Canon 标志">
+        </a>
+        <p id="brand-status" role="status">经典双行　/　手动选择 Canon</p>
       </div>
     </section>
     <section class="features shell" id="features" aria-label="主要功能">
       <article>
         <p class="num">01</p>
-        <h2>参数，自动排好。</h2>
-        <p>框印读取照片里的 EXIF 信息，将机型、焦距、光圈和拍摄时间排进边框。</p>
+        <h2>187 款边框，也能无边框。</h2>
+        <p>有厂商风格、胶片、卡片和简约白边。只想署名时，把自己的透明图片或文字放在照片上。</p>
       </article>
       <article>
         <p class="num">02</p>
         <h2>排好一张，用到整组。</h2>
-        <p>在自由画布上移动文字、图片和 Logo。存成预设，下次拍完就能批量套用。</p>
+        <p>在自由画布上移动、缩放文字和图片水印。把常用排版存成预设，一次应用到一组照片。</p>
       </article>
       <article>
         <p class="num">03</p>
-        <h2>照片留在你手里。</h2>
-        <p>无需注册，编辑和导出都在本地完成。支持 JPEG、PNG 和 WebP 格式。</p>
+        <h2>照片留在本机。</h2>
+        <p>手机和电脑都能用，无需注册。读取 EXIF、编辑和导出都在本地完成，支持 JPEG、PNG 和 WebP。</p>
       </article>
     </section>
-
 
     <section class="block downloads shell" id="download" aria-labelledby="downloads-title">
       <div class="section-title">
@@ -253,13 +270,18 @@
   </main>
   <footer class="shell">
     <a href="#top" class="footer-logo">FrameMark</a>
-    <p>雪山与雾湖为 AI 生成样片，参数仅作排版示例。</p>
+    <p>厂商样式为框印独立复刻。商标归各自权利人所有，品牌展示不代表官方合作。</p>
     <nav aria-label="页脚导航">
       <a href="https://github.com/RobertYang145635/framemark/issues">问题反馈</a>
       <a href="https://github.com/RobertYang145635/framemark/blob/ui-v2/main/LICENSE">MITNC-1.0</a>
       <a href="https://github.com/RobertYang145635/framemark">GitHub</a>
     </nav>
   </footer>
+  <dialog id="viewer" aria-label="成片大图">
+    <div class="viewer-bar"><span id="view-name"></span><button type="button" id="zoom" aria-pressed="false">放大细节</button><button type="button" aria-label="关闭大图" id="dismiss">×</button></div>
+    <div class="viewer-image" tabindex="0"><img id="full" alt=""></div>
+    <span id="detail-status" role="status"></span>
+  </dialog>
   <dialog aria-labelledby="qr-title" id="scan">
     <div class="dialog-top"><h2 id="qr-title">下载二维码</h2><button id="close" aria-label="关闭二维码" type="button">×</button></div>
     <img id="qr-img" alt="">

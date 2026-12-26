@@ -1,0 +1,92 @@
+/* Contact prints from the application. The artwork is never drawn over in the gallery. */
+.studio{display:grid;grid-template-columns:minmax(0,1fr) minmax(228px,24%);column-gap:7%;align-items:center}
+.proof{position:relative;aspect-ratio:1.24;min-width:0}
+.print{display:flex;align-items:center;justify-content:center;position:absolute;inset:0;cursor:zoom-in}
+.print img{display:block;width:auto;height:auto;max-height:100%;max-width:100%;box-shadow:0 24px 52px -14px #11191b3b,0 3px 8px #11131510}
+.print[aria-busy=true],.brands-row[aria-busy=true]{cursor:progress}
+.studio figcaption{min-width:0}
+.looks{display:grid;gap:0;border-top:1px solid #d6d6d9}
+.looks button{display:flex;align-items:center;position:relative;justify-content:space-between;min-height:clamp(59px,5.8vw,77px);border-bottom:1px solid #d6d6d9;text-align:left;color:#65656b;transition:color .3s}
+.looks button span{font-weight:560;font-size:clamp(19px,1.7vw,24px);letter-spacing:-.03em}
+.looks small{font-size:13px;letter-spacing:.01em}
+.looks button:hover,.looks [aria-pressed=true]{color:#121215}
+.looks button::before{content:"";position:absolute;left:-18px;top:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#141418;opacity:0;transition:opacity .25s}
+.looks [data-look=oppo]::before{background:#ed7922}
+.looks [data-look=xiaomi]::before{background:#d40512}
+.looks [aria-pressed=true]::before{opacity:1}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-top:22px}
+.toolbar button,.toolbar a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;text-decoration:none;font-size:14px;font-weight:500;color:#252526}
+.toolbar button:hover,.toolbar a:hover{text-decoration:underline}
+.toolbar .ico{width:19px;height:19px}
+.image-note,.static-links{font-size:13px;color:#65656b;margin-top:30px}
+#preview-status:not(.sr-only){font-size:14px;display:block;color:#893c21}
+.brands{padding-block:clamp(80px,10vw,155px);display:grid;grid-template-columns:.78fr 1.22fr;align-items:center;gap:7%}
+.brand-copy h2{font-size:clamp(42px,4.45vw,72px);font-weight:620;line-height:1.19;letter-spacing:-.05em}
+.brand-copy p:not(.kicker){font-size:17px;color:#b0b1b6;max-width:23em;margin-top:23px}
+.brands-row{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-bottom:22px}
+.brands-row button{position:relative;display:grid;place-items:center;height:58px;min-width:0;opacity:.71;transition:opacity .25s}
+.brands-row button::after{position:absolute;content:"";bottom:0;height:2px;width:64%;border-radius:5px;background:white;transform:scaleX(0);transition:transform .3s}
+.brands-row button[aria-pressed=true]::after{transform:scaleX(1)}
+.brands-row button[aria-pressed=true],.brands-row button:hover{opacity:1}
+.brands-row img{width:78%;height:27px;object-fit:contain}
+.brands-row [data-brand=leica] img,.brands-row [data-brand=hasselblad] img{height:34px}
+.brand-sample{display:block;aspect-ratio:1392/1083;background:#131616;cursor:zoom-in}
+.brand-sample img{width:100%;height:auto}
+#brand-status{color:#aeafb5;font-size:13px;letter-spacing:.01em;text-align:center;margin-top:21px}
+#viewer{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:none;border-radius:0;margin:0;background:#090a0cf5}
+#viewer[open]{display:flex;flex-direction:column}
+.viewer-bar{display:flex;align-items:center;gap:16px;max-width:100%;padding:max(env(safe-area-inset-top),12px) 4vw 12px;min-height:64px}
+#view-name{margin-right:auto;font-size:14px;line-height:1.4;color:#e1e1e4}
+#zoom{font-size:14px;white-space:nowrap;min-height:44px}
+#dismiss{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;font-size:29px;line-height:1;border-radius:50%;background:#262629}
+.viewer-image{flex:1;min-height:0;display:flex;overflow:auto;overscroll-behavior:contain;padding:0 3vw max(env(safe-area-inset-bottom),3vh)}
+.viewer-image img{margin:auto;width:auto;height:auto;max-height:100%;max-width:100%;cursor:zoom-in}
+.viewer-image.detail img{width:var(--detail-width);max-width:none;max-height:none;flex:none;cursor:zoom-out}
+#detail-status:not(:empty){position:absolute;top:74px;left:50%;transform:translateX(-50%);max-width:94%;width:max-content;padding:7px 14px;border-radius:15px;background:#101115e6;color:#fff;font-size:13px;pointer-events:none}
+@media(min-width:801px){
+  .portfolio{padding-block:clamp(48px,7svh,92px) clamp(38px,6svh,72px)}
+  .portfolio-title{margin-bottom:clamp(26px,4.5svh,54px)}
+  .proof{width:100%;max-height:55svh}
+  .looks button{min-height:clamp(52px,7.8svh,77px)}
+}
+@media(min-width:801px) and (max-height:600px){
+  .proof{max-height:78svh}
+  .looks button{min-height:45px}
+}
+@media(max-width:1030px){
+  .brands{grid-template-columns:.84fr 1.16fr;gap:5%}
+  .brand-copy h2{font-size:clamp(36px,4.7vw,48px)}
+  .brand-copy p:not(.kicker){font-size:15px}
+  .brands-row{margin-bottom:15px;gap:4px}
+  .brands-row img{width:87%}
+}
+@media(max-width:800px){
+  .studio,.brands{display:flex;flex-direction:column;align-items:stretch}
+  .proof{aspect-ratio:1.25}
+  .looks{grid-template-columns:repeat(5,1fr);border:0;margin-top:26px;gap:3px}
+  .looks button{flex-direction:column;justify-content:center;gap:2px;padding-block:10px;border-bottom:2px solid transparent;min-width:0}
+  .looks button span{font-size:clamp(14px,4vw,18px);line-height:1.5}
+  .looks button small{font-size:clamp(10px,2.7vw,12px);line-height:1.6;white-space:nowrap}
+  .looks [aria-pressed=true]{border-bottom-color:#212124}
+  .looks [data-look=oppo][aria-pressed=true]{border-bottom-color:#ed7922}
+  .looks [data-look=xiaomi][aria-pressed=true]{border-bottom-color:#d40512}
+  .looks button::before{display:none}
+  .toolbar{margin-top:13px;padding-inline:1.25%}
+  .toolbar .ico{width:17px;height:17px}
+  .image-note{margin-top:12px;font-size:12px}
+  .brands{padding-block:63px}
+  .brand-copy h2{font-size:clamp(37px,9vw,55px)}
+  .brand-copy p:not(.kicker){margin-top:13px;max-width:30em}
+  .brand-play{margin-top:22px}
+  .brands-row button{height:52px}
+  .brands-row img{width:90%;height:22px}
+  .brands-row [data-brand=leica] img,.brands-row [data-brand=hasselblad] img{height:28px}
+  .viewer-bar{gap:12px}
+  #view-name,#zoom{font-size:13px}
+}
+@media(max-width:374px){
+  .looks{gap:0}
+  .looks button span{font-size:13px}
+  .brands-row{gap:3px}
+  .image-note{line-height:1.65}
+}

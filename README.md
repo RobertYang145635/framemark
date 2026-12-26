@@ -92,4 +92,6 @@ Windows 便携包根目录的 `LICENSE` 和 Android 安装包中的 `licenses/Fr
 
 [官网源码](site) 包含滚动演示、交互样片、下载与旧版迁移说明。静态文件可直接由 HTTP 服务托管，Cloudflare Workers 的发布目录由 [wrangler.jsonc](wrangler.jsonc) 指定。更新安装包时需同步核对官网链接、二维码和 SHA-256。
 
-雪山与雾湖为 AI 生成的演示图，拍摄参数仅作排版示例。内嵌字体按各自的 SIL Open Font License 分发，见 [Inter](site/assets/inter-OFL.txt) 和 [Noto Sans SC](site/assets/notosanssc-OFL.txt)。
+官网用 Panasonic DC-S1 拍摄的晚霞、夜景和荷花，展示框印 0.9.2 导出的成片。可用同一张照片[对比五种落款](https://yhy145635.cc.cd/#preview)，也可以[切换品牌标志](https://yhy145635.cc.cd/#brands)。厂商样式由框印独立复刻，商标归各自权利人所有。
+
+网页图片已移除隐藏的 EXIF 和 XMP 数据。相机原片和签名源文件保留在本地。内嵌字体按各自的 SIL Open Font License 分发，见 [Inter](site/assets/inter-OFL.txt) 和 [Noto Sans SC](site/assets/notosanssc-OFL.txt)。
