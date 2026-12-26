@@ -63,6 +63,13 @@
   .onstage .film,.onstage .finish{will-change:transform,opacity}
   .onstage .shade,.onstage .opening{will-change:opacity}
 }
+/* On narrow, high-DPI screens, keep the moving photo and foreground text
+   independent only while the opening is on screen. */
+@media(max-width:580px) and (orientation:portrait) and (prefers-reduced-motion:no-preference){
+  .onstage .negative{will-change:transform}
+  .onstage .opening h1,.onstage .opening-copy,.onstage .caption-line{will-change:transform,opacity}
+  .onstage .shade,.onstage .sky{will-change:opacity}
+}
 @media(prefers-reduced-motion:no-preference){
   @keyframes lift{from{transform:translateY(10px);opacity:.65}}
   @keyframes scroll{0%,100%{opacity:.4;transform:translateY(-2px)}50%{opacity:1;transform:translateY(4px)}}
