@@ -90,7 +90,9 @@ Windows 便携包根目录的 `LICENSE` 和 Android 安装包中的 `licenses/Fr
 
 ## 官网
 
-[官网源码](site) 包含滚动演示、交互样片、下载与旧版迁移说明。静态文件可直接由 HTTP 服务托管，Cloudflare Workers 的发布目录由 [wrangler.jsonc](wrangler.jsonc) 指定。更新安装包时需同步核对官网链接、二维码和 SHA-256。
+[官网源码](site) 包含滚动演示、交互样片、下载与旧版迁移说明。开发时可以直接用本地 HTTP 服务打开 site 目录。发布前运行 `node scripts/pack-site.cjs`，它把样式和脚本合到 HTML 里，并同步更新内容安全策略。生成的静态网站位于 `.wrangler/framemark-home/`。[Wrangler 配置](wrangler.jsonc) 已包含这一步。更新安装包时需同步核对官网链接、二维码和 SHA-256。
+
+发布包在 HTML 里带有两张小尺寸封面，浏览器可先显示与屏幕比例匹配的实拍预览，再载入对应分辨率的清晰图片。浏览器支持时优先使用 AVIF，加载失败会回退到 WebP。演示与样片按需加载，点击放大后再取框印直接导出的高清 WebP。更换 site/prints 下的封面或成片后，可用项目依赖中的 sharp 执行 `node scripts/encode-site-previews.cjs`，把生成的轻量预览随源码提交。常规部署无需重新编码图片。
 
 官网用 Panasonic DC-S1 拍摄的晚霞、夜景和荷花，展示框印 0.9.2 导出的成片。可用同一张照片[对比五种落款](https://yhy145635.cc.cd/#preview)，也可以[切换品牌标志](https://yhy145635.cc.cd/#brands)。厂商样式由框印独立复刻，商标归各自权利人所有。
 

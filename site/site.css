@@ -9,7 +9,6 @@
   font-synthesis:none;
   -webkit-text-size-adjust:100%;
   -webkit-font-smoothing:antialiased;
-  scroll-behavior:smooth;
 }
 *,*::before,*::after{box-sizing:border-box}
 body,p,h1,h2,h3,figure,ul,ol{margin:0}
@@ -26,10 +25,30 @@ a,button,summary{-webkit-tap-highlight-color:transparent;touch-action:manipulati
 section{scroll-margin-top:var(--nav)}
 .ico{width:1.2em;height:1.2em;flex-shrink:0;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .shell{width:min(86%,1120px);margin-inline:auto}
+/* Defer offscreen layout. Reserve the approximate content area until the
+   browser knows its real height. Keep anchor destinations exact. */
+@supports (content-visibility:auto) and selector(section:has(~ section:target)){
+  main>section:not(.story),footer{content-visibility:auto;contain-intrinsic-block-size:auto var(--reserve,110px)}
+  main>section:has(~ section:target),main>section:target{content-visibility:visible}
+  #preview{--reserve:calc(55svh + 205px)}
+  #brands{--reserve:min(47vw,620px)}
+  #features{--reserve:210px}
+  #download{--reserve:410px}
+  #migrate{--reserve:530px}
+  #release{--reserve:230px}
+  @media(max-width:800px){
+    #preview{--reserve:calc(60vw + 415px)}
+    #brands{--reserve:calc(63vw + 365px)}
+    #features{--reserve:350px}
+    #download{--reserve:575px}
+    #migrate{--reserve:900px}
+    #release{--reserve:335px}
+  }
+}
 .mast,.wordmark,nav,.btn,.portfolio-title,.region,.pkg-title,.pkg-actions,.inline,.pkg-links,.bridge-links,.dialog-top,.dialog-actions,footer{display:flex;align-items:center}
 .mast,.portfolio-title,.region,footer,.dialog-top,.dialog-actions{justify-content:space-between}
-.navigation{position:fixed;z-index:10;inset:0 0 auto;color:#fff;transition:background .4s,backdrop-filter .4s}
-.navigation.scrolled{background:#090a0dba;backdrop-filter:saturate(170%) blur(22px);-webkit-backdrop-filter:saturate(170%) blur(22px)}
+.navigation{position:fixed;z-index:10;inset:0 0 auto;max-width:100vw;color:#fff;transition:background .2s}
+.navigation.scrolled{background:#090a0df2}
 @media (scripting:none){.navigation{background:#090a0ded}}
 .mast{width:min(89%,1450px);height:var(--nav);margin:auto}
 .wordmark,nav a,.btn,.inline,.footer-logo{text-decoration:none}
@@ -46,7 +65,7 @@ nav .ico{width:14px;height:14px}
 .btn:active{transform:scale(.98)}
 .btn svg{width:18px;height:18px}
 .solid{background:white;color:#101113}
-.glass{background:#e4eff621;box-shadow:inset 0 0 0 1px #ffffff38;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.glass{background:#26323ac9;box-shadow:inset 0 0 0 1px #ffffff38}
 .glass:hover{background:#e4eff638}
 .glass svg{width:15px;height:15px}
 
@@ -110,7 +129,7 @@ footer{padding:30px 0;border-top:1px solid var(--rule);gap:22px;flex-wrap:wrap}
 footer p{max-width:41em}footer nav{gap:22px}
 html:has(dialog[open]){overflow:hidden}
 dialog{padding:0;background:#141518;border:1px solid #ffffff1f;border-radius:20px;width:min(94vw,550px,calc(100dvh - 130px));max-height:95dvh;color:white}
-dialog::backdrop{background:#020508a8;backdrop-filter:blur(14px)}
+dialog::backdrop{background:#020508df}
 .dialog-top,.dialog-actions{padding:6px 19px;gap:12px}
 .dialog-top h2{font-size:17px;font-weight:520}
 .dialog-top button{width:44px;height:44px;font-size:26px;line-height:1}

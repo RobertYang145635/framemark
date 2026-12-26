@@ -15,7 +15,6 @@
   <link rel="canonical" href="https://yhy145635.cc.cd/">
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <link rel="preload" as="font" href="assets/inter.woff2" type="font/woff2" crossorigin>
-  <link rel="preload" as="font" href="assets/han-photo.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="motion.css">
   <link rel="stylesheet" href="gallery.css">
@@ -71,9 +70,12 @@
     <section id="story" class="story" aria-label="框印产品演示">
       <div class="stage">
         <div class="films" aria-hidden="true">
+          <div class="sky"></div>
           <picture class="negative">
-            <source media="(max-aspect-ratio: 9/10)" srcset="prints/tower.webp 1342w, prints/tower-xl.webp 2064w, prints/tower-hi.webp 2477w" sizes="max(100vw, 72svh)">
-            <img src="prints/dusk.webp" srcset="prints/dusk.webp 2000w, prints/dusk-xl.webp 3272w, prints/dusk-hi.webp 4096w" sizes="max(100vw, 159svh)" width="2000" height="1264" alt="" fetchpriority="high">
+            <source type="image/avif" media="(max-aspect-ratio: 9/10)" srcset="prints/light/tower.avif 1342w, prints/light/tower-xl.avif 2064w, prints/light/tower-hi.avif 2477w" sizes="max(100vw, 72vh)">
+            <source media="(max-aspect-ratio: 9/10)" srcset="prints/tower.webp 1342w, prints/tower-xl.webp 2064w, prints/tower-hi.webp 2477w" sizes="max(100vw, 72vh)">
+            <source type="image/avif" srcset="prints/light/dusk.avif 2000w, prints/light/dusk-xl.avif 3272w, prints/light/dusk-hi.avif 4096w" sizes="max(100vw, 159vh)">
+            <img src="prints/dusk.webp" srcset="prints/dusk.webp 2000w, prints/dusk-xl.webp 3272w, prints/dusk-hi.webp 4096w" sizes="max(100vw, 159vh)" width="2000" height="1264" alt="" fetchpriority="high" decoding="async">
           </picture>
           <div class="film rear"><img data-src="prints/lotus-instant.webp" width="1720" height="1362" alt=""></div>
           <div class="film front">
@@ -81,6 +83,7 @@
             <img class="finish xiaomi" data-style="xiaomi" alt="">
             <img class="finish filmstrip" data-style="film" alt="">
           </div>
+          <div class="shade"></div>
         </div>
         <div class="opening">
           <h1 aria-label="FrameMark"><span>FrameMark</span></h1>
@@ -131,7 +134,8 @@
         <figure class="studio" aria-label="实拍成片对比">
           <div class="proof">
             <a class="print" id="print" data-look="oppo" data-scene="lotus" href="prints/large/lotus-oppo.webp" aria-label="放大查看成片">
-              <img id="shot" src="prints/lotus-oppo.webp" alt="松下 DC-S1 拍摄的荷花，套用 OPPO 哈苏风格边框" width="1720" height="1331" loading="lazy">
+              <img id="shot" data-src="prints/lotus-oppo.webp" alt="松下 DC-S1 拍摄的荷花，套用 OPPO 哈苏风格边框" width="1720" height="1331" decoding="async">
+              <noscript><img src="prints/lotus-oppo.webp" alt="荷花 · OPPO 哈苏风格" width="1720" height="1331" loading="lazy"></noscript>
             </a>
           </div>
           <figcaption>
@@ -161,15 +165,16 @@
       </div>
       <div class="brand-play">
         <div class="brands-row" role="group" aria-label="切换成片上的品牌 Logo" hidden>
-          <button type="button" data-brand="canon" aria-pressed="true"><img src="prints/mark-canon.webp" alt="Canon" loading="lazy"></button>
-          <button type="button" data-brand="nikon" aria-pressed="false"><img src="prints/mark-nikon.webp" alt="Nikon" loading="lazy"></button>
-          <button type="button" data-brand="sony" aria-pressed="false"><img src="prints/mark-sony.webp" alt="Sony" loading="lazy"></button>
-          <button type="button" data-brand="fujifilm" aria-pressed="false"><img src="prints/mark-fujifilm.webp" alt="Fujifilm" loading="lazy"></button>
-          <button type="button" data-brand="leica" aria-pressed="false"><img src="prints/mark-leica.webp" alt="Leica" loading="lazy"></button>
-          <button type="button" data-brand="hasselblad" aria-pressed="false"><img src="prints/mark-hasselblad.webp" alt="Hasselblad" loading="lazy"></button>
+          <button type="button" data-brand="canon" aria-pressed="true"><img data-src="prints/mark-canon.webp" alt="Canon" decoding="async"></button>
+          <button type="button" data-brand="nikon" aria-pressed="false"><img data-src="prints/mark-nikon.webp" alt="Nikon" decoding="async"></button>
+          <button type="button" data-brand="sony" aria-pressed="false"><img data-src="prints/mark-sony.webp" alt="Sony" decoding="async"></button>
+          <button type="button" data-brand="fujifilm" aria-pressed="false"><img data-src="prints/mark-fujifilm.webp" alt="Fujifilm" decoding="async"></button>
+          <button type="button" data-brand="leica" aria-pressed="false"><img data-src="prints/mark-leica.webp" alt="Leica" decoding="async"></button>
+          <button type="button" data-brand="hasselblad" aria-pressed="false"><img data-src="prints/mark-hasselblad.webp" alt="Hasselblad" decoding="async"></button>
         </div>
         <a class="brand-sample" href="prints/large/print-canon.webp" aria-label="放大查看品牌标志与拍摄参数">
-          <img id="logo-proof" src="prints/print-canon.webp" loading="lazy" alt="经典双行模板，手动选择 Canon 标志">
+          <img id="logo-proof" data-src="prints/print-canon.webp" decoding="async" alt="经典双行模板，手动选择 Canon 标志">
+          <noscript><img src="prints/print-canon.webp" loading="lazy" alt="经典双行模板，手动选择 Canon 标志"></noscript>
         </a>
         <p id="brand-status" role="status">经典双行　/　手动选择 Canon</p>
       </div>

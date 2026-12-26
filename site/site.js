@@ -9,8 +9,35 @@
   const status = el("#preview-status");
   const looks = [...document.querySelectorAll(".looks button")];
   const brands = [...document.querySelectorAll(".brands-row button")];
+  const hero = el(".negative img");
   const scenes = {lotus:"荷花", dusk:"湖畔晚霞", tower:"夜色与倒影"};
   const styles = {oppo:"OPPO 哈苏风格", xiaomi:"小米徕卡风格", film:"胶片齿孔", instant:"拍立得", sign:"无边框签名"};
+
+  function previewURL(src) {
+    return !hero.currentSrc || hero.currentSrc.endsWith(".avif") ?
+      src.replace("prints/", "prints/light/").replace(".webp", ".avif") : src;
+  }
+  function firstPrint() {
+    if (shot.hasAttribute("src") || print.hasAttribute("aria-busy")) return;
+    shot.addEventListener("error", () => {
+      if (shot.src.endsWith(".avif")) shot.src = shot.dataset.src;
+    }, {once:true});
+    shot.src = previewURL(shot.dataset.src);
+  }
+  function whenNear(target, load) {
+    if (!("IntersectionObserver" in window)) {
+      load();
+      return;
+    }
+    const near = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        near.disconnect();
+        load();
+      }
+    }, {rootMargin:"0px 0px 550px"});
+    near.observe(target);
+  }
+  whenNear(print,firstPrint);
 
   // Only commit a selection after the requested export is decoded. Rapid
   // changes and failed requests must not pair a label with the wrong picture.
@@ -25,8 +52,16 @@
       pending = img;
       try {
         img.fetchPriority = "high";
-        img.src = src;
-        await img.decode();
+        const preview = target === shot ? previewURL(src) : src;
+        img.src = preview;
+        try {
+          await img.decode();
+        } catch (error) {
+          if (current !== request) return;
+          if (preview === src) throw error;
+          img.src = src;
+          await img.decode();
+        }
         if (current !== request) return;
         target.src = img.src;
         target.width = img.naturalWidth;
@@ -51,7 +86,7 @@
   }
 
   const showPrint = chooser(print,shot,status);
-  const large = image => image.src.replace("/prints/", "/prints/large/");
+  const large = image => image.src.replace(/\/prints\/(light\/)?/, "/prints/large/").replace(/\.avif$/, ".webp");
   let requested = {scene: print.dataset.scene, look: print.dataset.look};
   function select(scene,look) {
     requested = {scene,look};
@@ -66,6 +101,7 @@
       status.textContent = shot.alt;
     }, () => {
       requested = {scene: print.dataset.scene, look: print.dataset.look};
+      if (!shot.hasAttribute("src")) shot.src = shot.dataset.src;
     });
   }
   for (const b of looks) b.addEventListener("click", () => select(requested.scene,b.dataset.look));
@@ -75,6 +111,11 @@
   });
   const brandStatus = el("#brand-status");
   const brandProof = el("#logo-proof");
+  whenNear(el(".brand-play"), () => {
+    for (const img of document.querySelectorAll(".brand-play img[data-src]")) {
+      if (!img.hasAttribute("src")) img.src = img.dataset.src;
+    }
+  });
   const showBrand = chooser(el(".brands-row"),brandProof,brandStatus);
   for (const b of brands) {
     b.addEventListener("click", () => {
@@ -140,9 +181,10 @@
       link.setAttribute("aria-haspopup","dialog");
       link.addEventListener("click", e => {
         if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
-        e.preventDefault();
         const brand = link.classList.contains("brand-sample");
         const chosen = brand ? brandProof : shot;
+        if (!chosen.hasAttribute("src")) return;
+        e.preventDefault();
         loadDetail(chosen);
         el("#view-name").textContent = brand ? brandProof.alt :
           scenes[print.dataset.scene] + " · " + styles[print.dataset.look];
