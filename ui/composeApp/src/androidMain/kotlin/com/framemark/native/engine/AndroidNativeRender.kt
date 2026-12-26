@@ -5,7 +5,7 @@ import com.framemark.native.product.GalleryStatus
 import com.framemark.native.product.CANVAS_ID
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.os.Environment
+import com.framemark.native.product.backupWorkspaces
 import android.os.SystemClock
 import android.util.Base64
 import com.framemark.native.LaunchOptions
@@ -46,6 +46,7 @@ class AndroidNativeRender(
 ) : NativeRenderApi {
 
     private val app = context.applicationContext
+    private val exportRoot = app.backupWorkspaces().active().exports
 
     private val data: EngineData.Snapshot by lazy { EngineData.snapshot(app) }
 
@@ -1210,7 +1211,7 @@ class AndroidNativeRender(
     }
 
     private fun defaultExportPath(cardId: String, format: SampleFormat?): String {
-        val dir = File(app.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: app.filesDir, "FrameMark")
+        val dir = exportRoot
         dir.mkdirs()
         val ext = format?.extension ?: "jpg"
         return File(dir, "$cardId-${System.currentTimeMillis()}.$ext").absolutePath

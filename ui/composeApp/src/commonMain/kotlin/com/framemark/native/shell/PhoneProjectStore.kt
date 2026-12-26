@@ -1019,18 +1019,12 @@ class PhoneProjectStore(
         }
         val photoId = project.activePhotoId ?: return false
         val cardId = preset.design.cardId.takeIf { it.isNotBlank() } ?: project.selectedCardId ?: return false
-        val existing = ensureDesign(photoId, cardId, styleId) ?: return false
-        val design = existing.copy(
+        ensureDesign(photoId, cardId, styleId) ?: return false
+        // Start with the full snapshot so applying also replaces (or clears) the layer stack.
+        val design = preset.design.copy(
             cardId = cardId,
             styleId = preset.design.styleId ?: styleId,
-            theme = preset.design.theme,
-            ratio = preset.design.ratio,
-            fontScale = preset.design.fontScale,
-            logo = preset.design.logo,
-            params = preset.design.params,
-            text = preset.design.text,
             baseDesign = preset.design.isUntouched,
-            overlay = preset.overlay,
         )
         val committed = commit(
             project.setDesign(photoId, design)

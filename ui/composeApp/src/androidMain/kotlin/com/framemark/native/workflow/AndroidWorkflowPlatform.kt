@@ -1,5 +1,7 @@
 package com.framemark.native.workflow
 
+import com.framemark.native.product.backupWorkspaces
+
 import com.framemark.native.engine.contract.SampleFormat
 import android.content.Context
 import android.content.Intent
@@ -33,13 +35,10 @@ import com.framemark.native.product.FmLog
  */
 class AndroidWorkflowPlatform(private val context: Context) : WorkflowPlatform {
 
-    override val dataDir: String get() = context.filesDir.absolutePath
+    private val workspace = context.backupWorkspaces().active()
+    override val dataDir: String get() = workspace.data.absolutePath
 
-    override val exportDir: String
-        get() = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: File(context.filesDir, "Pictures"),
-            "FrameMark",
-        ).absolutePath
+    override val exportDir: String get() = workspace.exports.absolutePath
 
     override fun shareFile(path: String): String? = runCatching {
         val source = File(path).canonicalFile

@@ -287,6 +287,11 @@ fun PhoneShell() {
         PhonePhotoBatchQueue(store.fileSystem, cardLookup = { id: String -> currentCards.firstOrNull { it.id == id } })
     }
     var batchSubmitting by remember(batchQueue) { mutableStateOf(false) }
+    val openTransfer = rememberPhoneTransfer(store, batchSubmitting || batchQueue.running) {
+        PhonePageMemory.page = PhonePage.Home
+        PhotoSelection.resetForRestore()
+        WatermarkSelection.resetForRestore()
+    }
     LaunchedEffect(batchQueue) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { batchQueue.load() }
         // W3 crash-window evidence (debug-only): auto-start the per-photo queue so
@@ -1157,6 +1162,7 @@ fun PhoneShell() {
 
             PhonePage.Settings -> PhoneSettingsPage(
                 errorText = NoticeText.human(store.saveError),
+                onOpenTransfer = openTransfer,
                 onClose = {
                     page = PhonePagePolicy.back(PhonePage.Settings) ?: PhonePage.Home
                     FmLog.info("FM_PHONE_PAGE") { "Settings->${page.name} viaClose" }

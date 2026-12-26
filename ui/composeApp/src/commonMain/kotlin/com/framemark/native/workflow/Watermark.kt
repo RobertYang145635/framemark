@@ -111,6 +111,11 @@ object WatermarkSelection {
         versionState.intValue++
         FmLog.info("FM_WATERMARK_PICK") { "cleared" }
     }
+
+    internal fun resetForRestore() {
+        path = null
+        versionState.intValue = 0
+    }
 }
 
 /**

@@ -139,7 +139,11 @@ fun AboutContent(
                 )
             }
         }
-        UpdateCard(currentVersion = version)
+        if (version.removePrefix("v") == UpdateUrls.TRANSITION) {
+            AboutCard { Text("迁移版请在「设置 → 备份与迁移」中备份并安装正式版。", color = FmPalette.onSurface) }
+        } else {
+            UpdateCard(currentVersion = version)
+        }
         AboutCard {
             Column {
                 DonateEntryRow(onOpen = { open(AboutSubPage.Donate) })

@@ -1,5 +1,7 @@
 package com.framemark.native.userlogo
 
+import com.framemark.native.product.backupWorkspaces
+
 import android.content.Context
 import android.graphics.BitmapFactory
 import com.framemark.native.product.readFileBytesBounded
@@ -18,7 +20,7 @@ import java.security.MessageDigest
  * same library is available after switching projects or restarting the app.
  */
 class AndroidUserLogoRepository(context: Context) : UserLogoRepository {
-    private val dir = File(context.filesDir, "user-logos")
+    private val dir = context.backupWorkspaces().active().logos
     private val indexFile = File(dir, "index.json")
     private val mutex = Mutex()
 

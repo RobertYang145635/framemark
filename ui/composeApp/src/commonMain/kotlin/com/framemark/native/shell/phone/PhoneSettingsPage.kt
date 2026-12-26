@@ -56,6 +56,7 @@ fun PhoneSettingsPage(
     onOpenAbout: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
+    onOpenTransfer: (() -> Unit)? = null,
 ) {
     val version = PhoneSettingsText.versionLabel(appVersionLabel())
     Column(
@@ -71,6 +72,21 @@ fun PhoneSettingsPage(
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (onOpenTransfer != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(SettingsGroupShape)
+                        .background(FmPalette.surface)
+                        .clickable(role = Role.Button, onClick = onOpenTransfer)
+                        .padding(horizontal = 16.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("备份与迁移", color = FmPalette.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                    Text("本机文件  ›", color = FmPalette.onSurfaceMuted, fontSize = 13.sp)
+                }
+            }
             // `.set-grp`（外观）：组标题在卡里，下面是配色 / 明暗 / 画布三段。
             Column(
                 modifier = Modifier

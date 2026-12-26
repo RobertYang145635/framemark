@@ -1,10 +1,7 @@
 package com.framemark.native.product.update
 
 /**
- * 更新清单（`updates/latest.json`，随 Release 更新）。
- *
- * 用整数 [versionCode] 比较版本，避免 `0.9.0-rc13` 这种字符串在客户端各写一套解析；
- * 资产按平台拆开，镜像只需要代理同一个 JSON。
+ * 正式版更新清单（`updates/stable.json`）。升级提示按 [UpdateVersion] 比较版本名。
  */
 data class UpdateAsset(
     val url: String,

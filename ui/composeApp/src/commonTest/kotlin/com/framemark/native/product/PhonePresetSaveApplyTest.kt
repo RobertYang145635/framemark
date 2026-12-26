@@ -20,6 +20,29 @@ import kotlin.test.assertTrue
 class PhonePresetSaveApplyTest {
 
     @Test
+    fun applyingCanvasPresetsReplacesTheEntireStackAndSurvivesReload() {
+        val fs = FakeFs()
+        val store = PhoneProjectStore(fs, io = null, platform = null)
+        try {
+            store.load()
+            store.adoptPaths(listOf("/photos/one.jpg"), activePath = "/photos/one.jpg")
+            val photo = assertNotNull(store.activePhotoId)
+            val text = CanvasLayer("credit", "text", x = .2f, y = .3f, w = .4f, h = .08f,
+                rotation = 15f, text = "摄影")
+            val canvas = PhotoDesign.base(CANVAS_ID)
+            store.setDesign(photo, canvas.withLayers(listOf(text)))
+            val saved = assertNotNull(store.savePreset("画布"))
+            store.setDesign(photo, canvas.withLayers(listOf(text.copy(id = "old", text = "旧文字"))))
+            assertTrue(store.applyPreset(saved, null))
+            assertEquals(listOf(text), SessionStore(fs).loadProject().valueOrNull()?.activeDesign?.layers)
+            assertTrue(store.applyPreset(saved.copy(design = canvas), null))
+            assertEquals(emptyList(), SessionStore(fs).loadProject().valueOrNull()?.activeDesign?.layers)
+        } finally {
+            store.dispose()
+        }
+    }
+
+    @Test
     fun saveCapturesTheDesktopsFieldsIncludingTheEmbeddedWatermark() {
         val fs = FakeFs()
         val store = PhoneProjectStore(fs, io = null, platform = null)

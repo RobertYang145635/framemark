@@ -50,6 +50,7 @@ object UpdateLaunch {
         storage: UpdateSkipStorage?,
         source: UpdateSource = UpdateSource.Mirror,
     ): UpdateManifest? {
+        if (currentVersion == UpdateUrls.TRANSITION) return null
         forgetIfOutdated(storage, currentVersion)
         // 只要清单、并且有总预算：冷启动不能为了一个弹窗等十几秒。
         val outcome = runCatching { checkManifestForLaunch(currentVersion, source) }.getOrNull()

@@ -9,7 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.content.res.Configuration
-import android.os.Environment
+import com.framemark.native.product.backupWorkspaces
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -78,6 +78,7 @@ import com.framemark.native.product.WatermarkAsset
 import com.framemark.native.product.update.installUpdateContext
 
 class MainActivity : ComponentActivity() {
+    private val workspace by lazy { applicationContext.backupWorkspaces().active() }
 
     /** Assigned in [onCreate]; the shell reads the same instance through the runtime. */
     private var projectStore: PhoneProjectStore? = null
@@ -325,7 +326,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun importWatermarkBitmap(bitmap: Bitmap, mime: String) {
-        val dir = File(filesDir, "Watermarks").apply { mkdirs() }
+        val dir = File(workspace.data, "Watermarks").apply { mkdirs() }
         val out = File(dir, "wm-${System.currentTimeMillis()}.png")
         out.outputStream().use { stream -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream) }
         val width = bitmap.width
@@ -427,7 +428,7 @@ class MainActivity : ComponentActivity() {
      * aborts the whole batch, and the failure is visible instead of silent.
      */
     private fun importPhotos(sources: List<ImportSource>) {
-        val dir = File(getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: filesDir, "Originals")
+        val dir = workspace.originals
         dir.mkdirs()
         val paths = ArrayList<String>(sources.size)
         val displayNames = LinkedHashMap<String, String>()
@@ -621,7 +622,7 @@ class MainActivity : ComponentActivity() {
         val initialSystemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val launchAppearance = AppearanceController(
-            store = AndroidAppearanceStore(applicationContext.filesDir.absolutePath),
+            store = AndroidAppearanceStore(workspace.data.absolutePath),
             initialSystemDark = initialSystemDark,
         )
         setTheme(
@@ -685,6 +686,7 @@ class MainActivity : ComponentActivity() {
         // consumer; this sweeps what a crash/kill left behind. IO off the main thread,
         // before the first composition so it cannot compete with the first preview.
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { applicationContext.backupWorkspaces().cleanInterrupted() }
             AndroidExportScratch.sweepOnce(cacheDir)
             AndroidExportScratch.sweepPending(File(workflowPlatform.exportDir).canonicalFile)
             com.framemark.native.engine.RenderScratch.sweep(cacheDir)

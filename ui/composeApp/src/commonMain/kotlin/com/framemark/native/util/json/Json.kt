@@ -18,10 +18,11 @@ internal class JsonReader(private val text: String) {
         return value
     }
 
-    private fun readValue(): Any? {
+    private fun readValue(depth: Int = 0): Any? {
+        require(depth <= 96) { "JSON 嵌套过深" }
         return when (val c = peek()) {
-            '{' -> readObject()
-            '[' -> readArray()
+            '{' -> readObject(depth + 1)
+            '[' -> readArray(depth + 1)
             '"' -> readString()
             't' -> { expect("true"); true }
             'f' -> { expect("false"); false }
@@ -30,7 +31,7 @@ internal class JsonReader(private val text: String) {
         }
     }
 
-    private fun readObject(): Map<String, Any?> {
+    private fun readObject(depth: Int): Map<String, Any?> {
         expect("{")
         val out = LinkedHashMap<String, Any?>()
         skipWhitespace()
@@ -41,7 +42,7 @@ internal class JsonReader(private val text: String) {
             skipWhitespace()
             expect(":")
             skipWhitespace()
-            out[key] = readValue()
+            out[key] = readValue(depth)
             skipWhitespace()
             when (peek()) {
                 ',' -> index++
@@ -51,14 +52,14 @@ internal class JsonReader(private val text: String) {
         }
     }
 
-    private fun readArray(): List<Any?> {
+    private fun readArray(depth: Int): List<Any?> {
         expect("[")
         val out = ArrayList<Any?>()
         skipWhitespace()
         if (peek() == ']') { index++; return out }
         while (true) {
             skipWhitespace()
-            out.add(readValue())
+            out.add(readValue(depth))
             skipWhitespace()
             when (peek()) {
                 ',' -> index++

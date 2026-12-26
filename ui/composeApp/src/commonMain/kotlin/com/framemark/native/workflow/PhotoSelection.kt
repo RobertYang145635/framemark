@@ -32,6 +32,11 @@ object PhotoSelection {
     var pickVersion: Int by mutableIntStateOf(0)
         private set
 
+    internal fun resetForRestore() {
+        pickVersion = 0
+        set(null)
+    }
+
     fun set(newPath: String?) {
         batch = listOfNotNull(newPath)
         displayNamesByPath = emptyMap()

@@ -15,6 +15,10 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <queries>
+        <package android:name="com.framemark.native" />
+    </queries>
+
     <!--
       WP-X3 §7: android:allowBackup was left at the platform default (true). The app's
       private files dir holds the user's project document (project.json: photos,
@@ -32,7 +36,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="FrameMark"
+        android:label="${framemarkLabel}"
         android:theme="@style/Theme.FrameMark"
         android:supportsRtl="true">
         <provider

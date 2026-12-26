@@ -24,28 +24,21 @@ object UpdateUrls {
     const val REPO = "RobertYang145635/framemark"
     const val API_DIRECT = "https://api.github.com/repos/$REPO/releases?per_page=10"
 
-    /** 随分支发布的更新清单；稳定 URL，国内镜像只需代理同一个文件。 */
+    // Pre-0.9.2 clients share latest.json. Keep that address available to rc60/61.
     const val MANIFEST_DIRECT =
-        "https://raw.githubusercontent.com/$REPO/ui-v2/main/updates/latest.json"
+        "https://raw.githubusercontent.com/$REPO/ui-v2/main/updates/stable.json"
     const val RELEASE_PAGE = "https://github.com/$REPO/releases"
+    const val TRANSITION = "0.9.0-rc62-qa"
+    const val MIGRATION_APK = "$RELEASE_PAGE/download/v0.9.2/FrameMark-0.9.2-arm64.apk"
 
     /**
      * GitHub 加速前缀（只做前缀拼接，不改变路径），**顺序按实测速度**。
      *
-     * 2026-11-20 本机（国内网络）实测，同一份 raw 清单 + 同一个 4 MB 资产分片：
-     *  - `ghfast.top`       资产 ~249 KB/s，清单 2.4 s
-     *  - `gh-proxy.org`     资产 ~155 KB/s，清单 1.5 s（官方文档域名）
-     *  - `gh-proxy.com`     资产 ~80 KB/s，清单 2.2 s
-     *  - `ghproxy.net`      清单 7.3 s（偏慢，兜底）
-     *  - 直连 github.com    资产 ~18 KB/s、且会 302 到 objects.githubusercontent.com
-     *  - `mirror.ghproxy.com` 已失效（12 s 超时）→ 从候选里删掉
-     * 速度会随时间/地区波动，所以下面只是**起始顺序**：下载失败会依次换下一个。
+     * 2026-12 双端下载复核后保留两条可用线路。失败时仍可回到 GitHub。
      */
     val MIRRORS: List<String> = listOf(
-        "https://ghfast.top/",
         "https://gh-proxy.org/",
         "https://gh-proxy.com/",
-        "https://ghproxy.net/",
     )
 
     /** 依次尝试的 URL：镜像源先镜像后直连；直连源先直连后镜像。 */
@@ -68,7 +61,7 @@ object UpdateUrls {
      * 资产下载候选：清单里自带的镜像（[extraMirrors]，完整 URL，优先）→ 加速前缀 → 直连。
      *
      * 清单里的镜像让**没有发新版也能换渠道**（比如以后挂到国内对象存储上，只改
-     * `updates/latest.json`），不用等用户升级到这个版本才认新地址。
+     * `updates/stable.json`），不用等用户升级到这个版本才认新地址。
      */
     fun assetCandidates(url: String, extraMirrors: List<String> = emptyList()): List<String> {
         val extras = extraMirrors.map { it.trim() }.filter { it.startsWith("https://") }

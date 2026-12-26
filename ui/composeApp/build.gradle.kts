@@ -62,7 +62,17 @@ val framemarkQaSuffix = providers.gradleProperty("framemarkQaSuffix").orNull ?: 
 require(Regex("\\.[A-Za-z][A-Za-z0-9_.]*").matches(framemarkQaSuffix)) {
     "framemarkQaSuffix must be a dot-prefixed Android application ID suffix"
 }
+// Only the migration APK continues the already-distributed rc60/61 identity.
+// It never uses the production signer. A test suffix is allowed for isolated device checks.
+val legacyTransition = providers.gradleProperty("framemarkLegacyTransition").orNull == "true"
+val legacySuffix = ".qa20261106uiv2"
 val framemarkQaReleaseSuffix = providers.gradleProperty("framemarkQaReleaseSuffix").orNull
+    ?: legacySuffix.takeIf { legacyTransition }
+if (legacyTransition) {
+    require(framemarkQaReleaseSuffix in setOf(legacySuffix, ".qamovecheck"))
+    require(framemarkVersionProperty("transitionVersionCode").toInt() in 61 until framemarkVersionCode)
+    require(framemarkVersionProperty("transitionVersionName") == "0.9.0-rc62")
+}
 if (framemarkQaReleaseSuffix != null) {
     require(Regex("\\.[A-Za-z][A-Za-z0-9_.]*").matches(framemarkQaReleaseSuffix)) {
         "framemarkQaReleaseSuffix must be a dot-prefixed Android application ID suffix"
@@ -156,6 +166,9 @@ kotlin {
             }
         }
         val desktopTest by getting {
+            // Run the Android app's platform-independent archive implementation on a real JVM filesystem.
+            kotlin.srcDir("src/androidMain/kotlin/com/framemark/native/product/backup")
+            kotlin.srcDir("src/androidMain/kotlin/com/framemark/native/workflow/backup")
             dependencies {
                 implementation(kotlin("test-junit"))
                 // ARCH1 (ARCH-MODULES.md §2): architecture rules are asserted with
@@ -186,8 +199,10 @@ android {
         applicationId = "com.framemark.native"
         minSdk = 26
         targetSdk = 36
-        versionCode = framemarkVersionCode
-        versionName = framemarkVersionLabel
+        versionCode = if (legacyTransition) framemarkVersionProperty("transitionVersionCode").toInt() else framemarkVersionCode
+        versionName = if (legacyTransition) framemarkVersionProperty("transitionVersionName") else framemarkVersionLabel
+        manifestPlaceholders["framemarkLabel"] = if (legacyTransition) "FrameMark 迁移版" else "FrameMark"
+        buildConfigField("boolean", "LEGACY_TRANSITION", legacyTransition.toString())
         // The Android renderer is currently complete for arm64-v8a only.
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -224,8 +239,8 @@ android {
         getByName("release") {
             isMinifyEnabled = false
             if (framemarkQaReleaseSuffix != null) {
-                // Device-only validation: isolated app id and Android debug key.
-                // This artifact is not a production release and must not be published.
+                // Only the explicitly pinned legacy transition can be shared with old testers.
+                // Other suffixed artifacts are confined to device validation.
                 applicationIdSuffix = framemarkQaReleaseSuffix
                 versionNameSuffix = "-qa"
                 signingConfig = signingConfigs.getByName("debug")
