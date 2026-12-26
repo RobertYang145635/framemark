@@ -16,11 +16,15 @@
   // changes and failed requests must not pair a label with the wrong picture.
   function chooser(container, target, notice) {
     let request = 0;
-    return async (src, accept) => {
+    let pending;
+    return async (src, accept, failed) => {
       const current = ++request;
+      if (pending) pending.removeAttribute("src");
       container.setAttribute("aria-busy", "true");
       const img = new Image();
+      pending = img;
       try {
+        img.fetchPriority = "high";
         img.src = src;
         await img.decode();
         if (current !== request) return;
@@ -34,17 +38,23 @@
         }
       } catch {
         if (current !== request) return;
+        if (failed) failed();
         notice.classList.remove("sr-only");
         notice.textContent = "样片加载失败，请重试。";
       } finally {
-        if (current === request) container.removeAttribute("aria-busy");
+        if (current === request) {
+          pending = null;
+          container.removeAttribute("aria-busy");
+        }
       }
     };
   }
 
   const showPrint = chooser(print,shot,status);
   const large = image => image.src.replace("/prints/", "/prints/large/");
+  let requested = {scene: print.dataset.scene, look: print.dataset.look};
   function select(scene,look) {
+    requested = {scene,look};
     showPrint("prints/" + scene + "-" + look + ".webp", () => {
       print.dataset.scene = scene;
       print.dataset.look = look;
@@ -54,12 +64,14 @@
       for (const b of looks) b.setAttribute("aria-pressed", String(b.dataset.look === look));
       status.classList.add("sr-only");
       status.textContent = shot.alt;
+    }, () => {
+      requested = {scene: print.dataset.scene, look: print.dataset.look};
     });
   }
-  for (const b of looks) b.addEventListener("click", () => select(print.dataset.scene,b.dataset.look));
+  for (const b of looks) b.addEventListener("click", () => select(requested.scene,b.dataset.look));
   swap.addEventListener("click", () => {
     const names = Object.keys(scenes);
-    select(names[(names.indexOf(print.dataset.scene) + 1) % names.length],print.dataset.look);
+    select(names[(names.indexOf(requested.scene) + 1) % names.length],requested.look);
   });
   const brandStatus = el("#brand-status");
   const brandProof = el("#logo-proof");
@@ -84,15 +96,18 @@
   const zoom = el("#zoom");
   const detailStatus = el("#detail-status");
   let activePhoto = 0;
+  let pendingDetail;
 
   async function loadDetail(chosen) {
     const current = ++activePhoto;
     const img = new Image();
+    pendingDetail = img;
     full.src = chosen.src;
     full.alt = chosen.alt;
     detailStatus.textContent = "正在加载高清图…";
     viewport.setAttribute("aria-busy", "true");
     try {
+      img.fetchPriority = "high";
       img.src = large(chosen);
       await img.decode();
       if (current !== activePhoto || !viewer.open) return;
@@ -101,10 +116,14 @@
     } catch {
       if (current === activePhoto) detailStatus.textContent = "高清图加载失败，当前显示预览图。";
     } finally {
-      if (current === activePhoto) viewport.removeAttribute("aria-busy");
+      if (current === activePhoto) {
+        pendingDetail = null;
+        viewport.removeAttribute("aria-busy");
+      }
     }
   }
   function zoomTo(detail) {
+    if (detail && !full.naturalWidth) return;
     viewport.classList.toggle("detail", detail);
     zoom.setAttribute("aria-pressed", String(detail));
     zoom.textContent = detail ? "适合屏幕" : "放大细节";
@@ -116,7 +135,7 @@
       viewport.scrollLeft = viewport.scrollWidth;
     } else viewport.scrollTo(0,0);
   }
-  if (viewer.showModal) {
+  if (viewer.showModal && typeof full.decode === "function") {
     for (const link of [print,enlarge,el(".brand-sample")]) {
       link.setAttribute("aria-haspopup","dialog");
       link.addEventListener("click", e => {
@@ -125,14 +144,17 @@
         const brand = link.classList.contains("brand-sample");
         const chosen = brand ? brandProof : shot;
         loadDetail(chosen);
-        el("#view-name").textContent = brand ? brandStatus.textContent :
+        el("#view-name").textContent = brand ? brandProof.alt :
           scenes[print.dataset.scene] + " · " + styles[print.dataset.look];
         viewer.showModal();
         zoomTo(false);
       });
     }
     viewer.addEventListener("close", () => {
+      if (viewer.open) return;
       ++activePhoto;
+      if (pendingDetail) pendingDetail.removeAttribute("src");
+      pendingDetail = null;
       viewport.removeAttribute("aria-busy");
       full.removeAttribute("src");
       detailStatus.textContent = "";

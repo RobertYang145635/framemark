@@ -58,6 +58,7 @@ nav .ico{width:14px;height:14px}
 .eyebrow{color:#636469}
 .kicker{color:var(--muted)}
 .portfolio-title h2,.section-title h2{font-size:clamp(36px,4.4vw,64px);font-weight:680;line-height:1.19;letter-spacing:-.05em}
+#move-title span{white-space:nowrap}
 .features{border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(3,1fr);gap:5vw;padding-block:clamp(68px,8vw,125px)}
 .features h2{font-size:clamp(20px,1.75vw,28px);margin:0 0 14px}
 .features p:not(.num){font-size:16px;color:var(--muted)}

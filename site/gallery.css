@@ -4,6 +4,12 @@
 .print{display:flex;align-items:center;justify-content:center;position:absolute;inset:0;cursor:zoom-in}
 .print img{display:block;width:auto;height:auto;max-height:100%;max-width:100%;box-shadow:0 24px 52px -14px #11191b3b,0 3px 8px #11131510}
 .print[aria-busy=true],.brands-row[aria-busy=true]{cursor:progress}
+.brands-row{position:relative}
+.print[aria-busy=true]::after,.brands-row[aria-busy=true]::after{content:"";position:absolute;bottom:-8px;left:0;height:2px;width:100%;background:currentColor;opacity:.35;transform:scaleX(.28)}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes reading{from{transform:translateX(-36%) scaleX(.28)}to{transform:translateX(36%) scaleX(.28)}}
+  .print[aria-busy=true]::after,.brands-row[aria-busy=true]::after{animation:reading 1s ease-in-out .18s infinite alternate}
+}
 .studio figcaption{min-width:0}
 .looks{display:grid;gap:0;border-top:1px solid #d6d6d9}
 .looks button{display:flex;align-items:center;position:relative;justify-content:space-between;min-height:clamp(59px,5.8vw,77px);border-bottom:1px solid #d6d6d9;text-align:left;color:#65656b;transition:color .3s}

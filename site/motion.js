@@ -38,14 +38,16 @@
   let lastStep = -1;
   let setName = "";
 
-  function loadPrints() {
+  function loadPrints(preload = false) {
     if (reduced.matches) return;
     const scene = portraitMode.matches ? "tower" : "dusk";
     if (setName === scene) return;
     setName = scene;
     for (const img of finishes) {
+      img.fetchPriority = preload ? "low" : "auto";
       img.src = "prints/" + scene + "-" + img.dataset.style + ".webp";
     }
+    printBack.fetchPriority = "low";
     if (!printBack.getAttribute("src")) printBack.src = printBack.dataset.src;
   }
   function loaded(img) {
@@ -205,9 +207,11 @@
   reduced.addEventListener("change", configure);
   addEventListener("load", () => {
     measure();
-    if (scrollY <= view.extent && !navigator.connection?.saveData) {
-      if ("requestIdleCallback" in window) requestIdleCallback(loadPrints,{timeout:1500});
-      else setTimeout(loadPrints,450);
+    const network = navigator.connection;
+    if (scrollY <= view.extent && !network?.saveData && !(network?.downlink < 1.6)) {
+      const prefetch = () => { if (scrollY <= view.extent && !setName) loadPrints(true); };
+      if ("requestIdleCallback" in window) requestIdleCallback(prefetch,{timeout:1500});
+      else setTimeout(prefetch,450);
     }
   });
   if (document.fonts) document.fonts.ready.then(measure);
