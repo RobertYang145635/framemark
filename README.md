@@ -1,5 +1,7 @@
 # FrameMark（框印）
 
+[框印官网](https://yhy145635.cc.cd/) · [下载与扫码](https://yhy145635.cc.cd/#download) · [RC60 / RC61 迁移](https://yhy145635.cc.cd/#migrate) · [官网分享海报](docs/releases/FrameMark-site.png)
+
 给照片加上相机风格的边框与参数水印 —— 本地处理，Windows 与 Android 共用一套边框与排版。
 
 FrameMark 把照片装进「相机边框」：厂商字标、机型 / 曝光参数 / 拍摄时间按模板排版，可再叠加自定义文字、图片水印与 Logo，导出 JPEG / PNG / WebP。照片、工程与预设都只留在本机，不上传。
@@ -66,7 +68,9 @@ Windows 自由画布的操作方式如下。
 
 ## 验证状态
 
-0.9.1 的正式构建通过 1,567 项桌面与共享逻辑测试、42 项打包脚本测试。Android 正式包在 OPPO PGEM10 上从同签名的 RC3 覆盖升级并启动。Windows 检查了 MSI 升级范围、快捷方式、解包文件与程序启动，未在用户系统上安装或卸载 MSI。
+0.9.2 已通过 1,577 项桌面与共享逻辑测试、42 项打包脚本测试。Windows 已核对 MSI 升级范围、4,639 个安装文件和解包启动，未在工作电脑上实际覆盖安装 MSI。
+
+Android 16 实机使用隔离测试包与合成样本，验证了从 RC61 覆盖升级到 RC62、备份、恢复到 0.9.2、取消、损坏备份、工程回切和再次导出。两次 1080 × 810 导出结果的 SHA-256 一致。跨应用传递备份使用 ADB，尚未完整验证系统文件选择器。
 
 [UI 说明](ui/README.md)描述当前调用与本地验证方式；[历史根说明](docs/native-history/README-before-execution-20261102.md)保留整改前的阶段记录，里面的旧计数、路径和构建规则不再作为当前指引。
 
@@ -80,4 +84,12 @@ Windows 便携包根目录的 `LICENSE` 和 Android 安装包中的 `licenses/Fr
 
 ## 更新检查
 
-应用内「关于 FrameMark → 检查更新」读取本仓库的 GitHub Releases 版本信息，可在直连与国内镜像之间切换；只读取版本元数据，不上传照片、工程或使用数据。
+在「关于 FrameMark → 检查更新」中可切换直连与镜像。更新检查只读取版本信息，照片和工程留在本机。
+
+0.9.2 正式版读取 [stable.json](updates/stable.json)。旧版共享的 [latest.json](updates/latest.json) 为 Android 测试版提供 RC62 迁移包，为 Windows 提供 0.9.2。Android 0.9.1 用户请从[官网下载](https://yhy145635.cc.cd/#download)本次更新。RC61 的弹窗只能显示纯文字，迁移步骤可在浏览器打开官网查看。
+
+## 官网
+
+[官网源码](site) 包含滚动演示、交互样片、下载与旧版迁移说明。静态文件可直接由 HTTP 服务托管，Cloudflare Workers 的发布目录由 [wrangler.jsonc](wrangler.jsonc) 指定。更新安装包时需同步核对官网链接、二维码和 SHA-256。
+
+雪山与雾湖为 AI 生成的演示图，拍摄参数仅作排版示例。内嵌字体按各自的 SIL Open Font License 分发，见 [Inter](site/assets/inter-OFL.txt) 和 [Noto Sans SC](site/assets/notosanssc-OFL.txt)。

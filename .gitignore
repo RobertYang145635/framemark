@@ -50,3 +50,11 @@ android/app/src/main/assets/public/
 
 # local signing credentials (workspace sibling; defensive)
 .secrets/
+
+# Cloudflare local state and development secrets
+/.wrangler/
+/.dev.vars
+/.dev.vars.*
+/.env
+/.env.*
+!/.env.example

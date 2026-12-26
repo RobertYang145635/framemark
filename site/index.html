@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07121e">
+  <title>框印 FrameMark · 照片边框与水印 | Android 和 Windows 下载</title>
+  <meta name="description" content="框印为照片添加相机边框、拍摄参数与自定义水印。187 款边框，支持无边框、自由画布和批量导出。下载 FrameMark 0.9.2 正式版或迁移 Android RC60、RC61 的工程。">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="框印 FrameMark · 为照片落款">
+  <meta property="og:description" content="照片边框、参数水印与批量导出。在 Android 和 Windows 上离线创作。">
+  <meta property="og:image" content="https://yhy145635.cc.cd/assets/alpine.webp">
+  <meta property="og:url" content="https://yhy145635.cc.cd/">
+  <link rel="canonical" href="https://yhy145635.cc.cd/">
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+  <link rel="preload" as="image" href="assets/alpine.webp" fetchpriority="high">
+  <link rel="preload" as="font" href="assets/inter.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="assets/han.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="motion.css">
+  <script src="site.js" defer></script>
+  <script src="motion.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#download">跳到下载</a>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="android" viewBox="0 0 24 24">
+      <path stroke-width="1.5" d="M5 4l2.1 3.6M19 4l-2.1 3.6"/>
+      <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1 17.8a11 11 0 0 1 22 0H1Zm6-6a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/>
+    </symbol>
+    <symbol id="windows" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M2 3h9v9H2zM12.5 3h9v9h-9zM2 13.5h9v8H2zM12.5 13.5h9v8h-9z"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="qr" viewBox="0 0 24 24">
+      <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 14v3m-1 4h1m-7 0h2"/>
+    </symbol>
+    <symbol id="swap-icon" viewBox="0 0 24 24">
+      <path d="M3 8h16l-4-4m6 12H5l4 4"/>
+    </symbol>
+    <symbol id="layers" viewBox="0 0 24 24">
+      <path d="m2 8 10-5 10 5-10 5L2 8Zm0 5 10 5 10-5M2 17.5l10 5 10-5"/>
+    </symbol>
+    <symbol id="frame" viewBox="0 0 24 24">
+      <rect x="2" y="3" width="20" height="18" rx="2"/><path d="M6 7h12v8H6zM6 18h5"/>
+    </symbol>
+    <symbol id="privacy" viewBox="0 0 24 24">
+      <path d="M12 2 3.6 5v6.2c0 5.2 3.1 8.4 8.4 10.8 5.3-2.4 8.4-5.6 8.4-10.8V5L12 2Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>
+    </symbol>
+  </svg>
+  <header class="navigation">
+    <div class="mast">
+      <a class="wordmark" href="#top" aria-label="框印 FrameMark 首页">
+        <svg viewBox="0 0 38 32" aria-hidden="true"><path d="M12 2H2v9M26 2h10v9M2 21v9h10m14 0h10v-9"/><path d="M8 8h22v12H8z" fill="currentColor" stroke="none"/><path d="M9 24h11"/></svg>
+        框印
+      </a>
+      <nav aria-label="主导航">
+        <a href="#preview">样片</a>
+        <a href="#migrate">旧版迁移</a>
+        <a href="#release" class="wide">更新说明</a>
+        <a class="wide" href="https://github.com/RobertYang145635/framemark">GitHub<svg class="ico" aria-hidden="true"><use href="#external"/></svg></a>
+        <a href="#download" class="nav-download">下载</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="story" class="story" aria-label="框印产品演示">
+      <div class="stage">
+        <div class="films" aria-hidden="true">
+          <div class="film rear">
+            <img src="assets/lake.webp" width="1672" height="941" alt="">
+            <div class="film-label"><strong>BLUE HOUR</strong><span>100 mm　ƒ/5.6　1/125 s　ISO 400</span></div>
+          </div>
+          <div class="film front">
+            <div class="negative">
+              <img src="assets/alpine.webp" width="1672" height="941" alt="" fetchpriority="high">
+              <span class="film-signature">© FrameMark</span>
+            </div>
+            <div class="film-label"><strong>ALPENGLOW</strong><span>180 mm　ƒ/8　1/320 s　ISO 100</span></div>
+          </div>
+        </div>
+        <div class="opening">
+          <h1 aria-label="FrameMark"><span>FrameMark</span></h1>
+          <div class="opening-copy">
+            <h2>为照片落款。</h2>
+            <p>相机边框与参数水印，尽在你的手机和电脑。</p>
+            <div class="actions">
+              <a href="#download" class="btn solid">下载 0.9.2<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+              <button type="button" class="btn glass" data-tour hidden><svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M5 3.1c0-.75.82-1.25 1.49-.85l9 5.9a1 1 0 0 1 0 1.7l-9 5.9A.99.99 0 0 1 5 14.9z"/></svg>播放演示</button>
+            </div>
+          </div>
+          <div class="caption-line" aria-hidden="true">
+            <span>ALPENGLOW</span>
+            <svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg>
+            <span>180 mm　ƒ/8　1/320 s　ISO 100</span>
+          </div>
+        </div>
+        <div class="story-copy">
+          <div><p>01　/　参数边框</p><h2>把拍摄参数，排进留白。</h2></div>
+          <div><p>02　/　仅水印</p><h2>收起边框，只留署名。</h2></div>
+          <div><p>03　/　批量导出</p><h2>一种排版，一组作品。</h2></div>
+        </div>
+        <div class="transport" hidden>
+          <div class="track" role="group" aria-label="选择演示步骤">
+            <button type="button" aria-pressed="true">原片</button>
+            <button type="button" aria-pressed="false">边框</button>
+            <button type="button" aria-pressed="false">水印</button>
+            <button type="button" aria-pressed="false">成组</button>
+          </div>
+          <button class="play" type="button" aria-label="播放演示" title="播放演示">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+          </button>
+        </div>
+        <a href="#preview" class="skip-story" hidden>跳过演示<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </section>
+    <section class="portfolio" id="preview" aria-labelledby="preview-title">
+      <div class="shell">
+        <div class="portfolio-title">
+          <div>
+            <p class="eyebrow">边框与水印</p>
+            <h2 id="preview-title">留白，或只留风景。</h2>
+          </div>
+          <p>从 187 款边框里选一种。<br>也可以去掉边框，只加自己的水印。</p>
+        </div>
+        <figure class="studio" aria-label="照片排版预览">
+          <div class="print-space">
+            <div class="print" id="print" data-look="paper" data-scene="lake">
+              <div class="photo">
+                <img id="shot" src="assets/lake.webp" alt="晨雾中的湖泊与划船人" width="1672" height="941" loading="lazy">
+                <span class="signature" aria-hidden="true">© FrameMark</span>
+              </div>
+              <div class="caption">
+                <div class="shot-name" id="shot-name">BLUE HOUR</div>
+                <span class="params" id="params">100 mm　ƒ/5.6　1/125 s　ISO 400</span>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <div class="toolbar" hidden>
+              <div role="group" aria-label="选择边框样式" class="looks">
+                <button data-look="paper" aria-pressed="true"><i></i>白边</button>
+                <button data-look="night" aria-pressed="false"><i></i>黑边</button>
+                <button data-look="mist" aria-pressed="false"><i></i>虚化</button>
+                <button data-look="mark" aria-pressed="false"><i></i>仅水印</button>
+              </div>
+              <button id="swap" type="button" aria-label="换一张样片"><svg class="ico" aria-hidden="true"><use href="#swap-icon"/></svg>换张照片</button>
+            </div>
+            <span class="sr-only" role="status" id="preview-status">湖上晨雾，白边。拍摄参数为排版示例。</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="features shell" id="features" aria-label="主要功能">
+      <article>
+        <p class="num">01</p>
+        <h2>参数，自动排好。</h2>
+        <p>框印读取照片里的 EXIF 信息，将机型、焦距、光圈和拍摄时间排进边框。</p>
+      </article>
+      <article>
+        <p class="num">02</p>
+        <h2>排好一张，用到整组。</h2>
+        <p>在自由画布上移动文字、图片和 Logo。存成预设，下次拍完就能批量套用。</p>
+      </article>
+      <article>
+        <p class="num">03</p>
+        <h2>照片留在你手里。</h2>
+        <p>无需注册，编辑和导出都在本地完成。支持 JPEG、PNG 和 WebP 格式。</p>
+      </article>
+    </section>
+
+
+    <section class="block downloads shell" id="download" aria-labelledby="downloads-title">
+      <div class="section-title">
+        <p class="kicker">Download / 0.9.2</p>
+        <h2 id="downloads-title">下载框印。</h2>
+        <p>初次使用或已安装 0.9.1，直接下载正式版。<a href="#migrate">安卓测试版用户请先迁移。</a></p>
+      </div>
+      <div class="packages">
+        <article class="package">
+          <div class="region">
+            <div class="pkg-title">
+              <svg aria-hidden="true" class="ico"><use href="#android"/></svg>
+              <div><h3>Android</h3><p>8.0 及以上 · ARM64 · 141.0 MiB</p></div>
+            </div>
+            <div class="pkg-actions">
+              <a class="inline" href="https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-arm64.apk" data-package="android">下载 APK<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+              <a class="qr-trigger" data-qr="android" aria-label="Android 下载二维码" href="assets/0.9.2-android.png"><svg class="ico" aria-hidden="true"><use href="#qr"/></svg></a>
+            </div>
+          </div>
+          <div class="pkg-links"><a href="https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-arm64.apk">备用线路</a><a href="https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-arm64.apk">GitHub 原站</a></div>
+          <details class="checksum"><summary>查看 SHA-256</summary><code>09584db044a7c9066f9f7b44ee0c7f7abec3fe1c1cd9a7f22b58f57fb6eacad3</code></details>
+        </article>
+        <article class="package">
+          <div class="region">
+            <div class="pkg-title">
+              <svg aria-hidden="true" class="ico"><use href="#windows"/></svg>
+              <div><h3>Windows</h3><p>x64 · MSI · 239.7 MiB</p></div>
+            </div>
+            <div class="pkg-actions">
+              <a class="inline" href="https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-win64.msi" data-package="windows">下载 MSI<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+              <a class="qr-trigger" data-qr="windows" aria-label="Windows 下载二维码" href="assets/0.9.2-windows.png"><svg class="ico" aria-hidden="true"><use href="#qr"/></svg></a>
+            </div>
+          </div>
+          <div class="pkg-links"><a href="https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-win64.msi">备用线路</a><a href="https://github.com/RobertYang145635/framemark/releases/download/v0.9.2/FrameMark-0.9.2-win64.msi">GitHub 原站</a></div>
+          <details class="checksum"><summary>查看 SHA-256</summary><code>43d83b5fb4b9b62877a669aa607780d4874d941455d389625d4141ed30e9965e</code></details>
+        </article>
+        <p class="footnote">下载按钮和二维码使用第三方镜像。遇到加载失败，请切换备用线路或 GitHub 原站。</p>
+      </div>
+    </section>
+
+    <section id="migrate" class="migration shell" aria-labelledby="move-title">
+      <div class="section-title">
+        <p class="kicker">Android / RC60 · RC61</p>
+        <h2 id="move-title">先备份，再换正式版</h2>
+        <p>请保留手机上的测试版和原照片。迁移版会原地升级测试版，正式版与它可以同时安装。</p>
+        <a class="btn solid" data-package="bridge" href="https://gh-proxy.org/https://github.com/RobertYang145635/framemark/releases/download/v0.9.0-rc62/FrameMark-0.9.0-rc62-arm64.apk"><svg class="ico" aria-hidden="true"><use href="#down"/></svg>下载 RC62 迁移版</a>
+        <div class="bridge-links">
+          <a href="assets/0.9.0-rc62-android.png" data-qr="bridge">二维码</a>
+          <a href="https://gh-proxy.com/https://github.com/RobertYang145635/framemark/releases/download/v0.9.0-rc62/FrameMark-0.9.0-rc62-arm64.apk">备用线路</a>
+          <a href="https://github.com/RobertYang145635/framemark/releases/download/v0.9.0-rc62/FrameMark-0.9.0-rc62-arm64.apk">GitHub 原站</a>
+        </div>
+        <details class="checksum"><summary>查看 SHA-256</summary><code>7e458c0fb83a3c06c78e2ff377098a2512e6dd4096ee9bf39aab525b9e407de8</code></details>
+      </div>
+      <ol class="steps">
+        <li><h3>覆盖安装 RC62，保存备份</h3><p>打开「FrameMark 迁移版」，点「保存本机备份」。将 ZIP 存到手机的「下载」或「文档」目录，等待保存成功。备份可能含有照片，请妥善保管。</p></li>
+        <li><h3>安装或打开 0.9.2 正式版</h3><p>在迁移版点「下载并安装正式版」，也可以用本页的 <a href="#download">Android 正式版</a>。已安装 0.9.1 的用户可直接升级到 0.9.2。</p></li>
+        <li><h3>检查内容，再确认切换</h3><p>进入正式版「设置 → 备份与迁移 → 选择备份并检查」，选中刚保存的 ZIP。核对数量后点「确认切换并打开」。</p></li>
+        <li><h3>核对照片、预设和批量记录</h3><p>两个工程分别保留，可在「备份与迁移」里切回。请确认旧作品能打开、能导出，再决定是否卸载迁移版。已经丢失的文件无法通过备份找回。</p></li>
+      </ol>
+    </section>
+
+    <section class="block changes shell" id="release" aria-labelledby="release-title">
+      <div class="section-title">
+        <p class="kicker">Release notes</p>
+        <h2 id="release-title">更新说明</h2>
+      </div>
+      <div>
+        <h3>0.9.2 正式版 <time datetime="2026-12-26">2026.12.26</time></h3>
+        <ul>
+          <li>Android 可将本机工程、照片、水印、预设和批量记录备份为 ZIP，恢复前先查看数量。</li>
+          <li>切换工程时保留当前工程，支持随时切回。</li>
+          <li>修复应用预设时自由画布图层丢失的问题。</li>
+        </ul>
+        <a class="inline" href="https://github.com/RobertYang145635/framemark/releases/tag/v0.9.2">完整发布说明<svg class="ico" aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+    </section>
+  </main>
+  <footer class="shell">
+    <a href="#top" class="footer-logo">FrameMark</a>
+    <p>雪山与雾湖为 AI 生成样片，参数仅作排版示例。</p>
+    <nav aria-label="页脚导航">
+      <a href="https://github.com/RobertYang145635/framemark/issues">问题反馈</a>
+      <a href="https://github.com/RobertYang145635/framemark/blob/ui-v2/main/LICENSE">MITNC-1.0</a>
+      <a href="https://github.com/RobertYang145635/framemark">GitHub</a>
+    </nav>
+  </footer>
+  <dialog aria-labelledby="qr-title" id="scan">
+    <div class="dialog-top"><h2 id="qr-title">下载二维码</h2><button id="close" aria-label="关闭二维码" type="button">×</button></div>
+    <img id="qr-img" alt="">
+    <div class="dialog-actions"><a id="direct">直接下载</a><a id="save" download>保存二维码</a></div>
+  </dialog>
+</body>
+</html>
